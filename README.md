@@ -1,5 +1,8 @@
 # NBA Morning Voice Agent
 
+[![CI](https://github.com/pceba/nba-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/pceba/nba-agent/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 > A real-time, voice-first **NBA Morning Briefing & Conversational AI Agent** built on a **$0/month production stack** — combining live same-day ESPN NBA data, embedded **DuckDB** SQL analytics, **Hybrid RAG** (BM25 + dense vectors + RRF), **WebSocket sentence-level audio streaming**, mid-turn **barge-in memory truncation**, deterministic **numeric grounding verification**, and a **37-case × 4-variant evaluation suite**.
 
 No opaque agent frameworks (pure Python + Pydantic + FastAPI + DuckDB + vanilla Web Audio). Every component is modular, measurable, and covered by **102 automated `pytest` tests** and GitHub Actions CI.
@@ -140,7 +143,7 @@ nba-agent chat --lang es
 # Print copy-paste Windows Task Scheduler (schtasks) / cron commands for 07:00 AM pre-bake
 nba-agent schedule-hint
 
-# Run automated test suite (99 tests), linter, and evals
+# Run automated test suite (102 tests), linter, and evals
 pytest -v
 ruff check src evals tests
 python -m evals.run_eval
@@ -165,8 +168,9 @@ python -m evals.run_eval
 ```text
 nba-agent/
 ├── pyproject.toml                  # Dependencies, CLI entrypoint, pytest & ruff config
+├── LICENSE                         # MIT License
 ├── .env.example                    # $0 provider presets (Gemini, Groq, Ollama, OpenAI, Mock)
-├── .github/workflows/ci.yml        # Automated ruff + 99 pytest + 4-variant evals CI
+├── .github/workflows/ci.yml        # Automated ruff + 102 pytest + 4-variant evals CI
 ├── data/
 │   ├── eval_snapshot.duckdb        # Pinned 28-game snapshot for deterministic CI & evals
 │   ├── eval_corpus.jsonl           # 12 pinned recaps, injuries & tactical quotes
@@ -195,11 +199,11 @@ nba-agent/
 ├── web/                            # Zero-build Light HappyRobot-inspired Voice Studio UI
 ├── evals/                          # Deterministic metrics & 4-variant ablation runner
 ├── reports/                        # Generated eval_summary.json & eval_report.md
-└── tests/                          # 99 unit, WebSocket, server & eval tests
+└── tests/                          # 102 unit, WebSocket, server & eval tests
 ```
 
 ---
 
 ## License
 
-MIT
+[MIT](LICENSE)
