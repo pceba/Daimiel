@@ -1,28 +1,97 @@
 /**
- * NBA Morning Voice Agent — Broadcast & AI Engineering Studio Frontend
- * Pure vanilla ES module · Zero external dependencies · Strict XSS escaping
+ * NBA Morning Voice Agent — Light-Mode HappyRobot Voice-First Studio
+ * Pure vanilla ES module · Zero CDN dependencies · Strict XSS escaping
  */
 
 // ============================================================================
-// Constants & Prompt Presets
+// Localization & Presets
 // ============================================================================
 
-const QUICK_PROMPTS = {
+const VOICE_TOPICS = {
   es: [
-    "¿Qué pasó anoche?",
-    "¿Cómo jugó Jokic y sus últimos 5?",
-    "¿Por qué no jugó Embiid?",
-    "¿Cómo remontaron los Celtics en el clutch?",
-    "Compara a Tatum y Brunson",
+    { label: "Resumen de anoche", prompt: "Dame un resumen rápido de los partidos de anoche en la NBA." },
+    { label: "¿Cómo jugó Luka?", prompt: "¿Cómo jugó Luka Doncic anoche?" },
+    { label: "Partidos apretados", prompt: "¿Qué partidos apretados o de prórroga hubo anoche?" },
+    { label: "Últimas lesiones", prompt: "¿Cuáles son las últimas lesiones importantes de la NBA?" },
   ],
   en: [
-    "What happened last night?",
-    "How did Jokic play and his last 5?",
-    "Why didn't Embiid play?",
-    "How did the Celtics come back in the clutch?",
-    "Compare Tatum and Brunson",
+    { label: "Last night's recap", prompt: "Give me a quick recap of last night's NBA games." },
+    { label: "How did Luka play?", prompt: "How did Luka Doncic play last night?" },
+    { label: "Close games", prompt: "Which close or overtime games happened last night?" },
+    { label: "Latest injuries", prompt: "What are the latest NBA injury updates?" },
   ],
 };
+
+const PROVIDER_DEFAULTS = {
+  groq: { model: "llama-3.3-70b-versatile", needsKey: true },
+  gemini: { model: "gemini-2.5-flash", needsKey: true },
+  openai: { model: "gpt-4o-mini", needsKey: true },
+  ollama: { model: "qwen3.5:4b", needsKey: false },
+  mock: { model: "mock-deterministic", needsKey: false },
+};
+
+const I18N = {
+  es: {
+    ready: "Listo",
+    listening: "Escuchando…",
+    thinking: "Consultando datos NBA…",
+    speaking: "Hablando…",
+    briefing: "Reproduciendo resumen…",
+    interrupted: "Interrumpido",
+    syncBtn: "Actualizar NBA",
+    syncing: "Actualizando…",
+    connectBtn: "Conectar IA",
+    inspectorBtn: "Inspector",
+    briefingBtn: "Escuchar resumen de hoy",
+    briefingStop: "Detener",
+    talkBtn: "Hablar con el agente",
+    listeningBtn: "Escuchando…",
+    sendVoiceBtn: "Enviar voz",
+    interruptBtn: "Interrumpir",
+    endCallBtn: "Colgar",
+    callActive: "Llamada activa",
+    you: "Tú",
+    placeholder: 'Pulsa <strong>Escuchar resumen de hoy</strong> o inicia una conversación por voz sobre la última jornada NBA.',
+    scoreboardHeading: "Jornada NBA",
+    scoreboardHint: "Pulsa cualquier partido para escucharlo",
+    noGames: "No hay partidos disponibles todavía.",
+    verifiedBox: "Box score verificado",
+    verifiedSources: "fuentes NBA verificadas",
+    groundingWarn: "Revisar datos numéricos",
+  },
+  en: {
+    ready: "Ready",
+    listening: "Listening…",
+    thinking: "Checking NBA data…",
+    speaking: "Speaking…",
+    briefing: "Playing briefing…",
+    interrupted: "Interrupted",
+    syncBtn: "Sync NBA",
+    syncing: "Syncing…",
+    connectBtn: "Connect AI",
+    inspectorBtn: "Inspector",
+    briefingBtn: "Listen to today's briefing",
+    briefingStop: "Stop",
+    talkBtn: "Talk to the agent",
+    listeningBtn: "Listening…",
+    sendVoiceBtn: "Send voice",
+    interruptBtn: "Interrupt",
+    endCallBtn: "End call",
+    callActive: "Call active",
+    you: "You",
+    placeholder: 'Click <strong>Listen to today\'s briefing</strong> or start a live voice call about last night\'s NBA slate.',
+    scoreboardHeading: "NBA Scoreboard",
+    scoreboardHint: "Click any game to hear a spoken breakdown",
+    noGames: "No games available yet.",
+    verifiedBox: "Box score verified",
+    verifiedSources: "NBA sources verified",
+    groundingWarn: "Verify numeric claims",
+  },
+};
+
+// Tiny valid silent WAV for synchronous autoplay unlock inside user click handlers
+const SILENT_WAV_DATA_URI =
+  "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
 
 // ============================================================================
 // Application State
@@ -33,8 +102,7 @@ const state = {
   language: "es",
   favoriteTeams: ["BOS", "LAL", "DEN"],
   latestDate: null,
-  providers: { llm: "—", stt: "—", tts: "—" },
-  withAudio: true,
+  providers: { llm: "mock", model: "mock-deterministic", stt: "mock", tts: "edge" },
 
   // WebSocket
   ws: null,
@@ -42,112 +110,146 @@ const state = {
   wsReconnectAttempt: 0,
   wsReconnectTimer: null,
 
-  // Briefing
-  briefingData: null, // { briefing, audio_b64, audio_mime, cached, load_ms }
-  briefingAudio: null,
-  briefingAudioUrl: null,
-  briefingPlaying: false,
-
-  // Conversation & Streaming Turn
-  messages: [],
-  activeAssistantMsg: null, // currently streaming assistant message object
-  activeUserVoiceMsg: null, // placeholder user bubble awaiting STT transcript
+  // Voice Stage Mode: idle | listening | thinking | speaking | briefing
+  orbState: "idle",
+  callActive: false,
   isStreamingTurn: false,
 
-  // Audio Queue (seamless sentence-by-sentence TTS playback)
+  // Single reusable audio element unlocked on user gesture
+  audioUnlocked: false,
+  player: new Audio(),
+  activeBlobUrl: null,
+
+  // Streamed sentence TTS queue
   audioQueue: [],
-  currentAudio: null,
-  currentAudioUrl: null,
   isAudioPlaying: false,
   spokenSentencesCompleted: 0,
-  speakingTurnMessageId: null,
   speakingSentenceIndex: null,
 
-  // Mic / MediaRecorder
+  // Briefing playback
+  briefingPlaying: false,
+  briefingData: null,
+
+  // Live subtitle state (latest turn only — no scrolling chat feed)
+  lastUserText: "",
+  lastUserInterim: false,
+  currentSentences: [],
+  currentTrace: null,
+  currentToolCalls: [],
+  currentGrounding: null,
+  currentTtfaMs: null,
+
+  // SpeechRecognition (browser $0 instant voice input)
+  recognition: null,
+  isRecognizing: false,
+
+  // MediaRecorder (used when stt_provider === "groq" or "faster_whisper" for Whisper Roster Biasing)
   mediaRecorder: null,
   mediaStream: null,
   audioChunks: [],
-  isRecording: false,
-  recordingStartedAt: 0,
-  recordingTimerId: null,
-  micPointerDownAt: 0,
-  micHoldMode: false,
+  isRecordingAudio: false,
 
-  // Telemetry & Evals
+  // Scoreboard
+  slateGames: [],
+  slateStorylines: [],
+
+  // Modal & Inspector
+  selectedProviderInModal: "groq",
   inspectedTrace: null,
   recentTraces: [],
   tracesSummary: null,
   evalsData: null,
 };
 
+state.player.preload = "auto";
+
 // ============================================================================
-// DOM Element Cache
+// DOM Cache
 // ============================================================================
 
 const el = {
-  // Header
-  wsStatusPill: document.getElementById("ws-status-pill"),
-  wsStatusDot: document.getElementById("ws-status-dot"),
-  wsStatusLabel: document.getElementById("ws-status-label"),
-  providersPill: document.getElementById("providers-pill"),
-  slateDatePill: document.getElementById("slate-date-pill"),
+  // Topbar
+  wsDot: document.getElementById("ws-dot"),
+  slateDateText: document.getElementById("slate-date-text"),
+  modelPillBtn: document.getElementById("model-pill-btn"),
+  activeModelText: document.getElementById("active-model-text"),
   langEsBtn: document.getElementById("lang-es-btn"),
   langEnBtn: document.getElementById("lang-en-btn"),
-  favoritesForm: document.getElementById("favorites-form"),
-  favoritesInput: document.getElementById("favorites-input"),
-  saveFavoritesBtn: document.getElementById("save-favorites-btn"),
-  syncEspnBtn: document.getElementById("sync-espn-btn"),
+  syncNbaBtn: document.getElementById("sync-nba-btn"),
   syncSpinner: document.getElementById("sync-spinner"),
   syncIcon: document.getElementById("sync-icon"),
-  syncBtnLabel: document.getElementById("sync-btn-label"),
+  syncNbaLabel: document.getElementById("sync-nba-label"),
+  openConnectBtn: document.getElementById("open-connect-btn"),
+  openConnectLabel: document.getElementById("open-connect-label"),
+  openInspectorBtn: document.getElementById("open-inspector-btn"),
+  openInspectorLabel: document.getElementById("open-inspector-label"),
 
-  // Briefing
-  briefingCacheBadge: document.getElementById("briefing-cache-badge"),
-  briefingGroundingBadge: document.getElementById("briefing-grounding-badge"),
-  playBriefingBtn: document.getElementById("play-briefing-btn"),
-  playBriefingLabel: document.getElementById("play-briefing-label"),
-  refreshBriefingBtn: document.getElementById("refresh-briefing-btn"),
-  briefingWaveform: document.getElementById("briefing-waveform"),
-  briefingAudioStatus: document.getElementById("briefing-audio-status"),
-  briefingAudioTime: document.getElementById("briefing-audio-time"),
+  // Voice Stage
+  voiceStatusPill: document.getElementById("voice-status-pill"),
+  voiceStatusText: document.getElementById("voice-status-text"),
+  callModeBadge: document.getElementById("call-mode-badge"),
+  callModeLabel: document.getElementById("call-mode-label"),
+  voiceOrb: document.getElementById("voice-orb"),
+  briefingBtn: document.getElementById("briefing-btn"),
+  briefingBtnIcon: document.getElementById("briefing-btn-icon"),
+  briefingBtnLabel: document.getElementById("briefing-btn-label"),
+  callBtn: document.getElementById("call-btn"),
+  callBtnIcon: document.getElementById("call-btn-icon"),
+  callBtnLabel: document.getElementById("call-btn-label"),
+  endCallBtn: document.getElementById("end-call-btn"),
+  endCallLabel: document.getElementById("end-call-label"),
+
+  // Live Subtitles
+  subtitleUserRow: document.getElementById("subtitle-user-row"),
+  subtitleUserWho: document.getElementById("subtitle-user-who"),
+  subtitleUserText: document.getElementById("subtitle-user-text"),
+  subtitlePlaceholder: document.getElementById("subtitle-placeholder"),
+  subtitleSentences: document.getElementById("subtitle-sentences"),
+  briefingProgressWrap: document.getElementById("briefing-progress-wrap"),
   briefingProgressTrack: document.getElementById("briefing-progress-track"),
   briefingProgressFill: document.getElementById("briefing-progress-fill"),
-  briefingDateMeta: document.getElementById("briefing-date-meta"),
-  storylinesList: document.getElementById("storylines-list"),
-  briefingScriptMeta: document.getElementById("briefing-script-meta"),
-  briefingScriptBody: document.getElementById("briefing-script-body"),
+  briefingTime: document.getElementById("briefing-time"),
+  subtitleFooter: document.getElementById("subtitle-footer"),
+  verificationPill: document.getElementById("verification-pill"),
+  verifDot: document.getElementById("verif-dot"),
+  verifText: document.getElementById("verif-text"),
+  topicPills: document.getElementById("topic-pills"),
 
-  // Console
-  stageDot: document.getElementById("stage-dot"),
-  stageLabel: document.getElementById("stage-label"),
-  stageDetail: document.getElementById("stage-detail"),
-  ttsToggle: document.getElementById("tts-toggle"),
-  clearChatBtn: document.getElementById("clear-chat-btn"),
-  chatTimeline: document.getElementById("chat-timeline"),
-  welcomeBanner: document.getElementById("welcome-banner"),
-  micNotice: document.getElementById("mic-notice"),
-  promptChips: document.getElementById("prompt-chips"),
-  micBtn: document.getElementById("mic-btn"),
-  micBtnLabel: document.getElementById("mic-btn-label"),
-  micTimer: document.getElementById("mic-timer"),
-  bargeInBtn: document.getElementById("barge-in-btn"),
-  speakingIndicator: document.getElementById("speaking-indicator"),
-  speakingIndicatorText: document.getElementById("speaking-indicator-text"),
-  chatForm: document.getElementById("chat-form"),
-  chatInput: document.getElementById("chat-input"),
-  sendBtn: document.getElementById("send-btn"),
+  // Scoreboard
+  scoreboardHeading: document.getElementById("scoreboard-heading"),
+  scoreboardDate: document.getElementById("scoreboard-date"),
+  scoreboardHint: document.getElementById("scoreboard-hint"),
+  scoreboardGrid: document.getElementById("scoreboard-grid"),
 
-  // Inspector Tabs
-  tabButtons: Array.from(document.querySelectorAll(".tab-btn")),
-  tabPanels: {
+  // Connect AI Modal
+  connectModal: document.getElementById("connect-modal"),
+  closeConnectBtn: document.getElementById("close-connect-btn"),
+  cancelConnectBtn: document.getElementById("cancel-connect-btn"),
+  connectForm: document.getElementById("connect-form"),
+  providerGrid: document.getElementById("provider-grid"),
+  apiKeyGroup: document.getElementById("api-key-group"),
+  providerApiKey: document.getElementById("provider-api-key"),
+  ollamaGroup: document.getElementById("ollama-group"),
+  ollamaUrlInput: document.getElementById("ollama-url-input"),
+  ollamaPresets: document.getElementById("ollama-presets"),
+  providerModelInput: document.getElementById("provider-model-input"),
+  ttsSelect: document.getElementById("tts-select"),
+  favoritesInput: document.getElementById("favorites-input"),
+  useMockBtn: document.getElementById("use-mock-btn"),
+  saveConnectBtn: document.getElementById("save-connect-btn"),
+  saveConnectLabel: document.getElementById("save-connect-label"),
+
+  // Inspector Drawer
+  inspectorBackdrop: document.getElementById("inspector-backdrop"),
+  inspectorDrawer: document.getElementById("inspector-drawer"),
+  closeInspectorBtn: document.getElementById("close-inspector-btn"),
+  inspectorContext: document.getElementById("inspector-context"),
+  drawerTabs: Array.from(document.querySelectorAll(".drawer-tab")),
+  drawerPanels: {
     waterfall: document.getElementById("panel-waterfall"),
     economics: document.getElementById("panel-economics"),
     evals: document.getElementById("panel-evals"),
   },
-
-  // Tab 1: Waterfall & Grounding
-  inspectedTurnId: document.getElementById("inspected-turn-id"),
-  inspectedProviders: document.getElementById("inspected-providers"),
   wfTtfaVal: document.getElementById("wf-ttfa-val"),
   wfTotalVal: document.getElementById("wf-total-val"),
   wfTtftToolsVal: document.getElementById("wf-ttft-tools-val"),
@@ -160,21 +262,16 @@ const el = {
   toolsInspector: document.getElementById("tools-inspector"),
   groundingStatusPill: document.getElementById("grounding-status-pill"),
   groundingInspector: document.getElementById("grounding-inspector"),
-
-  // Tab 2: Economics & Traces
   refreshTracesBtn: document.getElementById("refresh-traces-btn"),
   econActualCost: document.getElementById("econ-actual-cost"),
   econActualMeta: document.getElementById("econ-actual-meta"),
   econProjectedTotal: document.getElementById("econ-projected-total"),
   econProjectedBreakdown: document.getElementById("econ-projected-breakdown"),
-  tracesCountLabel: document.getElementById("traces-count-label"),
   statP50Ttfa: document.getElementById("stat-p50-ttfa"),
   statP95Ttfa: document.getElementById("stat-p95-ttfa"),
   statGroundingRate: document.getElementById("stat-grounding-rate"),
   statTotalTurns: document.getElementById("stat-total-turns"),
   tracesTbody: document.getElementById("traces-tbody"),
-
-  // Tab 3: Evals
   evalsGeneratedAt: document.getElementById("evals-generated-at"),
   refreshEvalsBtn: document.getElementById("refresh-evals-btn"),
   evalsContainer: document.getElementById("evals-container"),
@@ -184,14 +281,19 @@ const el = {
 };
 
 // ============================================================================
-// Pure Utility Helpers (XSS-safe)
+// Utilities (XSS-safe)
 // ============================================================================
+
+function t(key) {
+  const dict = I18N[state.language] || I18N.es;
+  return dict[key] || I18N.es[key] || key;
+}
 
 function generateSessionId() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `studio-${crypto.randomUUID().slice(0, 8)}`;
+    return `voice-${crypto.randomUUID().slice(0, 8)}`;
   }
-  return `studio-${Math.random().toString(36).slice(2, 10)}`;
+  return `voice-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 function escapeHtml(value) {
@@ -250,7 +352,7 @@ function blobToBase64(blob) {
       const idx = result.indexOf(",");
       resolve(idx >= 0 ? result.slice(idx + 1) : result);
     };
-    reader.onerror = () => reject(new Error("Failed to encode audio blob"));
+    reader.onerror = () => reject(new Error("Audio encode error"));
     reader.readAsDataURL(blob);
   });
 }
@@ -268,302 +370,320 @@ function showToast(message, type = "info", durationMs = 3800) {
   }, durationMs);
 }
 
-function showMicNotice(message) {
-  if (!message) {
-    el.micNotice.classList.add("hidden");
-    el.micNotice.textContent = "";
-    return;
+/**
+ * Unlock HTMLAudioElement synchronously inside a user click gesture so
+ * subsequent async fetch/WS audio playback is never blocked by browser autoplay.
+ */
+function unlockAudioPlayback() {
+  if (state.audioUnlocked || state.isAudioPlaying || state.briefingPlaying) return;
+  try {
+    state.player.src = SILENT_WAV_DATA_URI;
+    const p = state.player.play();
+    if (p && typeof p.then === "function") {
+      p.then(() => {
+        state.player.pause();
+        state.player.currentTime = 0;
+        state.audioUnlocked = true;
+      }).catch(() => {
+        // Will retry on next click
+      });
+    } else {
+      state.audioUnlocked = true;
+    }
+  } catch {
+    // ignore
   }
-  el.micNotice.textContent = message;
-  el.micNotice.classList.remove("hidden");
+}
+
+function revokeActiveBlobUrl() {
+  if (state.activeBlobUrl) {
+    URL.revokeObjectURL(state.activeBlobUrl);
+    state.activeBlobUrl = null;
+  }
 }
 
 // ============================================================================
-// Pipeline Status Indicator
+// Voice Stage UI & State Machine
 // ============================================================================
 
-function setPipelineStage(stage, detail = "") {
-  const norm = (stage || "idle").toLowerCase();
-  const validStages = ["idle", "stt", "thinking", "tools", "speaking"];
-  const cls = validStages.includes(norm) ? norm : "idle";
-  el.stageDot.className = `stage-dot stage-${cls}`;
-  el.stageLabel.textContent = cls.toUpperCase();
-  el.stageDetail.textContent = detail || "";
-  el.stageDetail.title = detail || "";
-  updateBargeInButtonState();
+function setOrbState(nextState, customStatusText = "") {
+  state.orbState = nextState;
+  el.voiceOrb.dataset.state = nextState;
+  el.voiceStatusPill.dataset.state = nextState;
+
+  const defaultMap = {
+    idle: t("ready"),
+    listening: t("listening"),
+    thinking: t("thinking"),
+    speaking: t("speaking"),
+    briefing: t("briefing"),
+  };
+  el.voiceStatusText.textContent = customStatusText || defaultMap[nextState] || t("ready");
+  syncStageButtons();
 }
 
-// ============================================================================
-// Audio Playback Queue (Zero-Gap Sentence Streaming + Barge-In)
-// ============================================================================
-
-function updateBargeInButtonState() {
-  const active =
+function syncStageButtons() {
+  const isSpeaking =
     state.isAudioPlaying ||
     state.audioQueue.length > 0 ||
-    state.briefingPlaying ||
-    el.stageLabel.textContent === "SPEAKING";
+    state.orbState === "speaking";
+  const isListening = state.isRecognizing || state.isRecordingAudio || state.orbState === "listening";
 
-  el.bargeInBtn.disabled = !active;
-  el.bargeInBtn.classList.toggle("active-pulse", active);
+  // Briefing button
+  el.briefingBtn.classList.toggle("is-playing", state.briefingPlaying);
+  el.briefingBtnLabel.textContent = state.briefingPlaying ? t("briefingStop") : t("briefingBtn");
+  el.briefingBtnIcon.innerHTML = state.briefingPlaying
+    ? '<rect x="5" y="5" width="10" height="10" rx="2" />'
+    : '<path d="M6.4 4.3a1 1 0 0 0-1.5.86v9.68a1 1 0 0 0 1.5.86l8.4-4.84a1 1 0 0 0 0-1.72L6.4 4.3Z" />';
 
-  if (state.isAudioPlaying) {
-    el.speakingIndicator.classList.remove("hidden");
-    const idx = state.speakingSentenceIndex;
-    el.speakingIndicatorText.textContent =
-      idx !== null && idx !== undefined
-        ? `Speaking #${idx + 1}…`
-        : "Speaking…";
+  // Main voice call / interrupt button
+  el.callBtn.classList.remove("is-listening", "is-interrupt");
+  if (isSpeaking) {
+    el.callBtn.classList.add("is-interrupt");
+    el.callBtnLabel.textContent = t("interruptBtn");
+    el.callBtnIcon.innerHTML =
+      '<rect x="5" y="5" width="10" height="10" rx="2" fill="currentColor" stroke="none" />';
+  } else if (state.isRecordingAudio) {
+    el.callBtn.classList.add("is-listening");
+    el.callBtnLabel.textContent = t("sendVoiceBtn");
+    el.callBtnIcon.innerHTML =
+      '<path d="M4 10h12m0 0-4.5-4.5M16 10l-4.5 4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />';
+  } else if (isListening) {
+    el.callBtn.classList.add("is-listening");
+    el.callBtnLabel.textContent = t("listeningBtn");
+    el.callBtnIcon.innerHTML =
+      '<rect x="7" y="2.6" width="6" height="9.8" rx="3" stroke="currentColor" stroke-width="1.8" /><path d="M4.6 9.8a5.4 5.4 0 0 0 10.8 0M10 15.2v2.4M7.4 17.6h5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />';
   } else {
-    el.speakingIndicator.classList.add("hidden");
+    el.callBtnLabel.textContent = t("talkBtn");
+    el.callBtnIcon.innerHTML =
+      '<rect x="7" y="2.6" width="6" height="9.8" rx="3" stroke="currentColor" stroke-width="1.8" /><path d="M4.6 9.8a5.4 5.4 0 0 0 10.8 0M10 15.2v2.4M7.4 17.6h5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />';
+  }
+
+  // Hands-free call badge + End Call button
+  el.callModeBadge.classList.toggle("hidden", !state.callActive);
+  el.callModeLabel.textContent = t("callActive");
+  el.endCallBtn.classList.toggle("hidden", !state.callActive);
+  el.endCallLabel.textContent = t("endCallBtn");
+}
+
+function renderSubtitles() {
+  // User latest phrase
+  if (state.lastUserText) {
+    el.subtitleUserRow.classList.remove("hidden");
+    el.subtitleUserWho.textContent = t("you");
+    el.subtitleUserText.textContent = state.lastUserText;
+    el.subtitleUserText.classList.toggle("interim", state.lastUserInterim);
+  } else {
+    el.subtitleUserRow.classList.add("hidden");
+  }
+
+  // Agent spoken sentences
+  const nonEmpty = state.currentSentences.filter((s) => s && s.trim());
+  if (!nonEmpty.length) {
+    el.subtitlePlaceholder.classList.remove("hidden");
+    el.subtitleSentences.classList.add("hidden");
+    el.subtitlePlaceholder.innerHTML = t("placeholder");
+  } else {
+    el.subtitlePlaceholder.classList.add("hidden");
+    el.subtitleSentences.classList.remove("hidden");
+    el.subtitleSentences.innerHTML = state.currentSentences
+      .map((sent, idx) => {
+        if (!sent) return "";
+        let cls = "spoken-sentence";
+        if (state.isAudioPlaying && state.speakingSentenceIndex === idx) {
+          cls += " active";
+        } else if (state.speakingSentenceIndex !== null && idx < state.speakingSentenceIndex) {
+          cls += " done";
+        }
+        return `<span class="${cls}">${escapeHtml(sent)}</span> `;
+      })
+      .join("");
+  }
+
+  // Grounding & tool verification pill
+  const hasTools = state.currentToolCalls.length > 0;
+  const hasGrounding = Boolean(state.currentGrounding);
+  if (hasTools || hasGrounding) {
+    el.subtitleFooter.classList.remove("hidden");
+    const passed = state.currentGrounding ? state.currentGrounding.passed !== false : true;
+    el.verifDot.classList.toggle("warn", !passed);
+
+    let label = passed
+      ? state.currentToolCalls.length > 1
+        ? `${state.currentToolCalls.length} ${t("verifiedSources")}`
+        : t("verifiedBox")
+      : t("groundingWarn");
+
+    const ms = state.currentTtfaMs ?? state.currentTrace?.latency?.ttfa_ms ?? state.currentTrace?.latency?.tools_ms;
+    if (ms !== null && ms !== undefined && Number(ms) > 0) {
+      label += ` · ${fmtMs(ms)}`;
+    }
+    el.verifText.textContent = label;
+  } else {
+    el.subtitleFooter.classList.add("hidden");
   }
 }
 
-function enqueueSentenceAudio({ index, text, audio_b64, audio_mime, messageId }) {
-  if (!state.withAudio || !audio_b64) return;
-  stopBriefingAudio();
+// ============================================================================
+// Seamless Audio Playback Queue + Barge-In
+// ============================================================================
+
+function stopAllAudioPlayback() {
+  state.player.onended = null;
+  state.player.onerror = null;
+  state.player.ontimeupdate = null;
+  state.player.onloadedmetadata = null;
+  try {
+    state.player.pause();
+    state.player.currentTime = 0;
+  } catch {
+    // ignore
+  }
+  revokeActiveBlobUrl();
+  state.audioQueue = [];
+  state.isAudioPlaying = false;
+  state.speakingSentenceIndex = null;
+  state.briefingPlaying = false;
+  el.briefingProgressWrap.classList.add("hidden");
+  el.briefingProgressFill.style.width = "0%";
+}
+
+function enqueueSentenceAudio({ index, audio_b64, audio_mime }) {
+  if (!audio_b64) return;
+  if (state.briefingPlaying) {
+    stopAllAudioPlayback();
+  }
   state.audioQueue.push({
     index: typeof index === "number" ? index : state.audioQueue.length,
-    text: text || "",
     audio_b64,
     audio_mime: audio_mime || "audio/mpeg",
-    messageId,
   });
   if (!state.isAudioPlaying) {
-    playNextQueuedAudio();
+    playNextQueuedSentence();
   }
-  updateBargeInButtonState();
 }
 
-function playNextQueuedAudio() {
-  if (state.currentAudio) {
-    state.currentAudio.pause();
-    state.currentAudio = null;
-  }
-  if (state.currentAudioUrl) {
-    URL.revokeObjectURL(state.currentAudioUrl);
-    state.currentAudioUrl = null;
-  }
-
+function playNextQueuedSentence() {
   const next = state.audioQueue.shift();
   if (!next) {
     state.isAudioPlaying = false;
     state.speakingSentenceIndex = null;
-    highlightSpeakingSentence(null, null);
-    updateBargeInButtonState();
+    revokeActiveBlobUrl();
+    renderSubtitles();
+
     if (!state.isStreamingTurn) {
-      setPipelineStage("idle", "");
+      if (state.callActive) {
+        // Hands-free phone-call loop: resume listening cleanly after agent finishes speaking
+        setOrbState("idle");
+        window.setTimeout(() => {
+          if (state.callActive && !state.isAudioPlaying && !state.isStreamingTurn && !state.briefingPlaying) {
+            beginListeningTurn();
+          }
+        }, 320);
+      } else {
+        setOrbState("idle");
+      }
     }
     return;
   }
 
   state.isAudioPlaying = true;
-  state.speakingTurnMessageId = next.messageId;
   state.speakingSentenceIndex = next.index;
-  highlightSpeakingSentence(next.messageId, next.index);
-  setPipelineStage("speaking", `Sentence #${next.index + 1}`);
-  updateBargeInButtonState();
+  setOrbState("speaking");
+  renderSubtitles();
 
   try {
+    revokeActiveBlobUrl();
     const url = base64ToBlobUrl(next.audio_b64, next.audio_mime);
-    const audio = new Audio(url);
-    state.currentAudio = audio;
-    state.currentAudioUrl = url;
-
-    audio.onended = () => {
-      if (state.currentAudio !== audio) return;
+    state.activeBlobUrl = url;
+    state.player.onended = () => {
       state.spokenSentencesCompleted += 1;
-      playNextQueuedAudio();
+      playNextQueuedSentence();
     };
-
-    audio.onerror = () => {
-      if (state.currentAudio !== audio) return;
-      playNextQueuedAudio();
+    state.player.onerror = () => {
+      showToast(
+        state.language === "es"
+          ? "No se pudo reproducir el segmento de audio."
+          : "Could not play audio chunk.",
+        "error",
+      );
+      playNextQueuedSentence();
     };
-
-    const playPromise = audio.play();
+    state.player.src = url;
+    const playPromise = state.player.play();
     if (playPromise && typeof playPromise.catch === "function") {
       playPromise.catch((err) => {
         if (err && err.name === "NotAllowedError") {
           showToast(
-            "Browser blocked autoplay — click anywhere or replay audio to enable voice.",
+            state.language === "es"
+              ? "El navegador bloqueó el audio automático. Pulsa el botón de nuevo para permitir sonido."
+              : "Browser blocked autoplay. Click again to allow audio playback.",
             "info",
+            4500,
           );
+        } else {
+          showToast(`Audio error: ${err?.message || "playback failed"}`, "error");
         }
-        state.isAudioPlaying = false;
-        state.audioQueue = [];
-        highlightSpeakingSentence(null, null);
-        updateBargeInButtonState();
+        stopAllAudioPlayback();
+        setOrbState("idle");
       });
     }
-  } catch {
-    playNextQueuedAudio();
+  } catch (err) {
+    showToast(`Audio decode error: ${err?.message || "invalid audio"}`, "error");
+    playNextQueuedSentence();
   }
 }
 
-function stopQueuedAudioOnly() {
-  if (state.currentAudio) {
-    try {
-      state.currentAudio.pause();
-      state.currentAudio.currentTime = 0;
-    } catch {
-      // ignore
-    }
-    state.currentAudio = null;
-  }
-  if (state.currentAudioUrl) {
-    URL.revokeObjectURL(state.currentAudioUrl);
-    state.currentAudioUrl = null;
-  }
-  state.audioQueue = [];
-  state.isAudioPlaying = false;
-  state.speakingSentenceIndex = null;
-  highlightSpeakingSentence(null, null);
-  updateBargeInButtonState();
-}
-
-function triggerBargeIn(notifyServer = true) {
+function triggerBargeIn({ notifyServer = true, resumeListening = false } = {}) {
   const wasBriefing = state.briefingPlaying;
-  const wasSpeaking =
-    state.isAudioPlaying ||
-    state.audioQueue.length > 0 ||
-    state.isStreamingTurn;
+  const wasSpeakingOrStreaming =
+    state.isAudioPlaying || state.audioQueue.length > 0 || state.isStreamingTurn;
+  const completed = state.spokenSentencesCompleted;
 
-  if (wasBriefing) {
-    stopBriefingAudio();
+  stopAllAudioPlayback();
+  state.isStreamingTurn = false;
+
+  if (notifyServer && wasSpeakingOrStreaming && !wasBriefing) {
+    wsSend({
+      type: "barge_in",
+      spoken_sentences_completed: completed,
+    });
   }
 
-  const completedCount = state.spokenSentencesCompleted;
-  stopQueuedAudioOnly();
-
-  if (notifyServer && wasSpeaking) {
-    if (state.ws && state.wsConnected) {
-      wsSend({
-        type: "barge_in",
-        spoken_sentences_completed: completedCount,
-      });
-    }
-    if (state.activeAssistantMsg) {
-      state.activeAssistantMsg.interruptedAt = completedCount;
-      state.activeAssistantMsg.streaming = false;
-      renderChatTimeline();
-    }
-    state.isStreamingTurn = false;
-    setPipelineStage("idle", `Interrupted at sentence #${completedCount}`);
-    showToast(`Barge-in sent (kept ${completedCount} completed sentence${completedCount === 1 ? "" : "s"}).`, "info", 2600);
+  if (resumeListening && state.callActive) {
+    beginListeningTurn();
+  } else {
+    setOrbState("idle", wasSpeakingOrStreaming && !wasBriefing ? t("interrupted") : t("ready"));
   }
-  updateBargeInButtonState();
-}
-
-function highlightSpeakingSentence(messageId, sentenceIndex) {
-  const nodes = el.chatTimeline.querySelectorAll(".msg-sentence.speaking-now");
-  nodes.forEach((n) => n.classList.remove("speaking-now"));
-  if (!messageId || sentenceIndex === null || sentenceIndex === undefined) return;
-  const target = el.chatTimeline.querySelector(
-    `.msg-sentence[data-msg-id="${CSS.escape(messageId)}"][data-sent-idx="${sentenceIndex}"]`,
-  );
-  if (target) {
-    target.classList.add("speaking-now");
-  }
+  renderSubtitles();
 }
 
 // ============================================================================
-// Morning Briefing Player & Rendering
+// Morning Briefing Playback (GET /api/briefing)
 // ============================================================================
 
-function stopBriefingAudio() {
-  if (state.briefingAudio) {
-    try {
-      state.briefingAudio.pause();
-      state.briefingAudio.currentTime = 0;
-    } catch {
-      // ignore
-    }
-  }
-  state.briefingPlaying = false;
-  el.briefingWaveform.classList.remove("playing");
-  el.playBriefingLabel.textContent = "Play Morning Briefing";
-  el.briefingAudioStatus.textContent = state.briefingData?.audio_b64
-    ? "Ready to broadcast"
-    : "Text script ready (TTS disabled or mock)";
-  el.briefingProgressFill.style.width = "0%";
-  el.briefingProgressTrack.setAttribute("aria-valuenow", "0");
-  updateBargeInButtonState();
-}
+async function handleBriefingToggle() {
+  unlockAudioPlayback();
 
-function playBriefingAudio() {
-  if (!state.briefingData || !state.briefingData.audio_b64) {
-    showToast("No briefing audio available — regenerating with audio…", "info");
-    loadBriefing({ refresh: false, autoPlay: true });
+  if (state.briefingPlaying) {
+    stopAllAudioPlayback();
+    setOrbState("idle");
     return;
   }
 
-  // Stop any conversational TTS queue first
-  stopQueuedAudioOnly();
-
-  if (state.briefingPlaying && state.briefingAudio) {
-    stopBriefingAudio();
-    return;
+  // Stop any active call or voice response cleanly
+  if (state.callActive) {
+    stopCallMode();
+  } else if (state.isAudioPlaying || state.isStreamingTurn) {
+    triggerBargeIn({ notifyServer: true, resumeListening: false });
   }
 
-  if (state.briefingAudioUrl) {
-    URL.revokeObjectURL(state.briefingAudioUrl);
-    state.briefingAudioUrl = null;
-  }
-
-  const url = base64ToBlobUrl(
-    state.briefingData.audio_b64,
-    state.briefingData.audio_mime || "audio/mpeg",
-  );
-  state.briefingAudioUrl = url;
-  const audio = new Audio(url);
-  state.briefingAudio = audio;
-
-  audio.ontimeupdate = () => {
-    const cur = audio.currentTime || 0;
-    const dur = Number.isFinite(audio.duration) ? audio.duration : 0;
-    const pct = dur > 0 ? Math.min(100, (cur / dur) * 100) : 0;
-    el.briefingProgressFill.style.width = `${pct.toFixed(1)}%`;
-    el.briefingProgressTrack.setAttribute("aria-valuenow", String(Math.round(pct)));
-    el.briefingAudioTime.textContent = `${fmtTimeSec(cur)} / ${fmtTimeSec(dur)}`;
-  };
-
-  audio.onloadedmetadata = () => {
-    el.briefingAudioTime.textContent = `0:00 / ${fmtTimeSec(audio.duration)}`;
-  };
-
-  audio.onended = () => {
-    stopBriefingAudio();
-    el.briefingAudioStatus.textContent = "Briefing complete";
-  };
-
-  audio.onerror = () => {
-    stopBriefingAudio();
-    showToast("Could not decode morning briefing audio.", "error");
-  };
-
-  state.briefingPlaying = true;
-  el.briefingWaveform.classList.add("playing");
-  el.playBriefingLabel.textContent = "Stop Briefing";
-  el.briefingAudioStatus.textContent = "On Air · Playing 90s Morning Recap";
-  updateBargeInButtonState();
-
-  audio.play().catch((err) => {
-    stopBriefingAudio();
-    if (err && err.name === "NotAllowedError") {
-      showToast("Click Play Morning Briefing again to start audio playback.", "info");
-    }
-  });
-}
-
-async function loadBriefing({ refresh = false, autoPlay = false } = {}) {
-  el.briefingCacheBadge.textContent = refresh ? "Regenerating…" : "Loading…";
-  el.briefingCacheBadge.className = "pill pill-mono pill-neutral";
+  setOrbState("thinking", state.language === "es" ? "Preparando resumen de hoy…" : "Preparing today's briefing…");
 
   const params = new URLSearchParams({
     language: state.language,
-    with_audio: String(state.withAudio || autoPlay),
-    refresh: String(refresh),
+    with_audio: "true",
+    refresh: "false",
   });
 
   try {
@@ -571,102 +691,407 @@ async function loadBriefing({ refresh = false, autoPlay = false } = {}) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     state.briefingData = data;
-    renderBriefing(data);
-    if (autoPlay && data.audio_b64) {
-      playBriefingAudio();
-    } else if (autoPlay && !data.audio_b64) {
-      showToast("Briefing loaded, but active TTS provider returned no audio.", "info");
+
+    const b = data.briefing || {};
+    state.lastUserText = "";
+    state.lastUserInterim = false;
+    state.currentSentences = Array.isArray(b.sentences) && b.sentences.length
+      ? b.sentences
+      : b.script
+        ? [b.script]
+        : [];
+    state.currentToolCalls = [{ tool_name: "morning_briefing", duration_ms: data.load_ms || 0 }];
+    state.currentGrounding = b.grounding || { passed: true };
+    state.currentTtfaMs = data.load_ms ?? null;
+    state.currentTrace = null;
+    renderSubtitles();
+
+    if (!data.audio_b64) {
+      setOrbState("idle");
+      showToast(
+        state.language === "es"
+          ? "Resumen cargado en texto, pero el proveedor TTS no devolvió audio."
+          : "Briefing loaded as text, but the active TTS provider returned no audio.",
+        "info",
+      );
+      return;
     }
+
+    playBriefingBlob(data.audio_b64, data.audio_mime || "audio/mpeg");
   } catch (err) {
-    el.briefingCacheBadge.textContent = "Unavailable";
-    el.briefingCacheBadge.className = "pill pill-mono pill-rose";
-    el.storylinesList.innerHTML = `<div class="empty-inline">Failed to load morning briefing (${escapeHtml(err.message)}).</div>`;
+    setOrbState("idle");
+    showToast(
+      state.language === "es"
+        ? `No se pudo cargar el resumen: ${err.message}`
+        : `Failed to load briefing: ${err.message}`,
+      "error",
+    );
   }
 }
 
-function renderBriefing(payload) {
-  const b = payload?.briefing;
-  if (!b) return;
+function playBriefingBlob(audioB64, audioMime) {
+  stopAllAudioPlayback();
+  try {
+    const url = base64ToBlobUrl(audioB64, audioMime);
+    state.activeBlobUrl = url;
+    state.briefingPlaying = true;
+    el.briefingProgressWrap.classList.remove("hidden");
+    setOrbState("briefing");
 
-  // Cache + load_ms badge
-  const cacheLabel = payload.cached ? "CACHED" : "FRESH";
-  el.briefingCacheBadge.textContent = `${cacheLabel} · ${fmtMs(payload.load_ms)}`;
-  el.briefingCacheBadge.className = `pill pill-mono ${payload.cached ? "pill-cyan" : "pill-orange"}`;
+    state.player.onloadedmetadata = () => {
+      el.briefingTime.textContent = `0:00 / ${fmtTimeSec(state.player.duration)}`;
+    };
 
-  // Grounding badge
-  const gPassed = b.grounding ? b.grounding.passed !== false : true;
-  el.briefingGroundingBadge.textContent = gPassed ? "✓ Grounding Verified" : "⚠ Grounding Warning";
-  el.briefingGroundingBadge.className = `pill ${gPassed ? "pill-emerald" : "pill-amber"}`;
-  if (b.grounding?.summary) {
-    el.briefingGroundingBadge.title = b.grounding.summary;
+    state.player.ontimeupdate = () => {
+      const cur = state.player.currentTime || 0;
+      const dur = Number.isFinite(state.player.duration) ? state.player.duration : 0;
+      const pct = dur > 0 ? Math.min(100, (cur / dur) * 100) : 0;
+      el.briefingProgressFill.style.width = `${pct.toFixed(1)}%`;
+      el.briefingTime.textContent = `${fmtTimeSec(cur)} / ${fmtTimeSec(dur)}`;
+    };
+
+    state.player.onended = () => {
+      stopAllAudioPlayback();
+      setOrbState("idle");
+    };
+
+    state.player.onerror = () => {
+      stopAllAudioPlayback();
+      setOrbState("idle");
+      showToast(
+        state.language === "es"
+          ? "Error al decodificar el audio del resumen."
+          : "Error decoding briefing audio.",
+        "error",
+      );
+    };
+
+    state.player.src = url;
+    const p = state.player.play();
+    if (p && typeof p.catch === "function") {
+      p.catch((err) => {
+        stopAllAudioPlayback();
+        setOrbState("idle");
+        if (err && err.name === "NotAllowedError") {
+          showToast(
+            state.language === "es"
+              ? "El navegador bloqueó el audio. Pulsa Escuchar resumen de hoy otra vez."
+              : "Browser blocked autoplay. Click Listen to today's briefing again.",
+            "info",
+          );
+        } else {
+          showToast(`Audio error: ${err?.message || "playback blocked"}`, "error");
+        }
+      });
+    }
+  } catch (err) {
+    stopAllAudioPlayback();
+    setOrbState("idle");
+    showToast(`Briefing audio error: ${err.message}`, "error");
   }
-
-  // Date & Audio status
-  el.briefingDateMeta.textContent = `${b.briefing_date || "—"} · ${(b.language || state.language).toUpperCase()}`;
-  if (!state.briefingPlaying) {
-    el.briefingAudioStatus.textContent = payload.audio_b64
-      ? "Pre-baked broadcast audio ready"
-      : "Broadcast script ready (no audio attached)";
-  }
-
-  // Script accordion
-  const sentences = Array.isArray(b.sentences) ? b.sentences : [];
-  el.briefingScriptMeta.textContent = `${sentences.length} sentence${sentences.length === 1 ? "" : "s"}`;
-  el.briefingScriptBody.textContent = b.script || sentences.join(" ") || "No script available.";
-
-  // Ranked Storylines
-  const storylines = Array.isArray(b.storylines) ? b.storylines : [];
-  if (!storylines.length) {
-    el.storylinesList.innerHTML = `<div class="empty-inline">No storylines found for this slate.</div>`;
-    return;
-  }
-
-  el.storylinesList.innerHTML = storylines
-    .map((item) => {
-      const tags = Array.isArray(item.tags) ? item.tags : [];
-      const tagHtml = tags
-        .map((tag) => {
-          const upper = String(tag).toUpperCase();
-          let extraCls = "";
-          if (upper.includes("OT")) extraCls = "tag-ot";
-          else if (upper.includes("UPSET")) extraCls = "tag-upset";
-          else if (upper.includes("CLUTCH")) extraCls = "tag-clutch";
-          return `<span class="tag-chip ${extraCls}">${escapeHtml(upper)}</span>`;
-        })
-        .join("");
-
-      const favBadge = item.favorite_boost
-        ? `<span class="tag-chip tag-fav" title="Boosted by favorite teams">★ FAV</span>`
-        : "";
-
-      const exc = Number.isFinite(Number(item.excitement_index))
-        ? Number(item.excitement_index).toFixed(1)
-        : "—";
-
-      return `
-        <div class="storyline-item ${item.favorite_boost ? "is-favorite" : ""}" data-matchup="${escapeHtml(item.matchup)}" title="Click to ask about ${escapeHtml(item.matchup)}">
-          <div class="storyline-top">
-            <div class="storyline-matchup-group">
-              <span class="rank-badge">#${escapeHtml(item.rank)}</span>
-              <span class="storyline-matchup">${escapeHtml(item.matchup)}</span>
-              <span class="storyline-score">${escapeHtml(item.score_line)}</span>
-            </div>
-            <div class="storyline-metrics">
-              ${favBadge}
-              ${tagHtml}
-              <span class="pill pill-mono pill-neutral" title="Excitement Index">EXC ${escapeHtml(exc)}</span>
-            </div>
-          </div>
-          <div class="storyline-body">${escapeHtml(item.one_liner)}</div>
-          ${item.top_performer ? `<div class="storyline-performer">Top: ${escapeHtml(item.top_performer)}</div>` : ""}
-        </div>
-      `;
-    })
-    .join("");
 }
 
 // ============================================================================
-// WebSocket Real-Time Voice Client
+// Live Voice Call: SpeechRecognition (Instant $0) + MediaRecorder (Groq Whisper)
+// ============================================================================
+
+function shouldUseServerAudioStt() {
+  return state.providers.stt === "groq" || state.providers.stt === "faster_whisper";
+}
+
+function getSpeechRecognitionCtor() {
+  return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+}
+
+function handleCallButtonClick() {
+  unlockAudioPlayback();
+
+  const isSpeaking =
+    state.isAudioPlaying || state.audioQueue.length > 0 || state.orbState === "speaking";
+
+  // If agent is speaking -> instant barge-in!
+  if (isSpeaking) {
+    triggerBargeIn({ notifyServer: true, resumeListening: state.callActive });
+    return;
+  }
+
+  // If currently recording audio blob (Groq Whisper mode) -> stop & send now
+  if (state.isRecordingAudio) {
+    stopAudioRecorder();
+    return;
+  }
+
+  // If currently listening via SpeechRecognition -> stop call cleanly
+  if (state.isRecognizing) {
+    stopCallMode();
+    return;
+  }
+
+  // Stop briefing if playing
+  if (state.briefingPlaying) {
+    stopAllAudioPlayback();
+  }
+
+  // Enter hands-free live voice call mode and start listening immediately
+  state.callActive = true;
+  beginListeningTurn();
+}
+
+function stopCallMode() {
+  state.callActive = false;
+  stopSpeechRecognition();
+  cancelAudioRecorder();
+  if (state.isAudioPlaying || state.audioQueue.length > 0 || state.isStreamingTurn) {
+    triggerBargeIn({ notifyServer: true, resumeListening: false });
+  } else {
+    setOrbState("idle");
+  }
+}
+
+function beginListeningTurn() {
+  if (shouldUseServerAudioStt()) {
+    startAudioRecorder();
+    return;
+  }
+
+  const SpeechRec = getSpeechRecognitionCtor();
+  if (!SpeechRec) {
+    // Fallback to MediaRecorder if browser lacks Web Speech API
+    if (navigator.mediaDevices && typeof MediaRecorder !== "undefined") {
+      startAudioRecorder();
+      return;
+    }
+    state.callActive = false;
+    setOrbState("idle");
+    showToast(
+      state.language === "es"
+        ? "Tu navegador no soporta reconocimiento de voz. Prueba Chrome/Edge o pulsa uno de los temas rápidos."
+        : "Your browser does not support voice recognition. Try Chrome/Edge or click a topic pill.",
+      "error",
+      5000,
+    );
+    return;
+  }
+
+  stopSpeechRecognition();
+
+  const recognition = new SpeechRec();
+  recognition.lang = state.language === "es" ? "es-ES" : "en-US";
+  recognition.interimResults = true;
+  recognition.continuous = false;
+  recognition.maxAlternatives = 1;
+
+  let finalTranscript = "";
+  let sent = false;
+
+  state.recognition = recognition;
+  state.isRecognizing = true;
+  setOrbState("listening");
+
+  recognition.onresult = (event) => {
+    let interim = "";
+    for (let i = event.resultIndex; i < event.results.length; i += 1) {
+      const chunk = event.results[i][0]?.transcript || "";
+      if (event.results[i].isFinal) {
+        finalTranscript += ` ${chunk}`;
+      } else {
+        interim += chunk;
+      }
+    }
+    const preview = (finalTranscript + " " + interim).trim();
+    if (preview) {
+      state.lastUserText = preview;
+      state.lastUserInterim = !finalTranscript.trim();
+      renderSubtitles();
+    }
+    if (finalTranscript.trim() && !sent) {
+      sent = true;
+      const clean = finalTranscript.trim();
+      state.isRecognizing = false;
+      try {
+        recognition.stop();
+      } catch {
+        // ignore
+      }
+      sendSpokenTextTurn(clean);
+    }
+  };
+
+  recognition.onerror = (event) => {
+    state.isRecognizing = false;
+    state.recognition = null;
+    const code = event?.error || "";
+
+    if (code === "not-allowed" || code === "service-not-allowed") {
+      state.callActive = false;
+      setOrbState("idle");
+      showToast(
+        state.language === "es"
+          ? "Permiso de micrófono denegado. Habilítalo en tu navegador."
+          : "Microphone permission denied. Enable mic access in your browser.",
+        "error",
+        4500,
+      );
+      return;
+    }
+
+    if (code === "no-speech" && state.callActive && !sent) {
+      // Quietly keep listening while call mode is active
+      window.setTimeout(() => {
+        if (state.callActive && !state.isRecognizing && !state.isStreamingTurn && !state.isAudioPlaying) {
+          beginListeningTurn();
+        }
+      }, 250);
+      return;
+    }
+
+    if (code !== "aborted") {
+      setOrbState("idle");
+    }
+  };
+
+  recognition.onend = () => {
+    state.isRecognizing = false;
+    if (state.recognition === recognition) {
+      state.recognition = null;
+    }
+    if (!sent && finalTranscript.trim()) {
+      sent = true;
+      sendSpokenTextTurn(finalTranscript.trim());
+      return;
+    }
+    if (!sent && state.callActive && !state.isStreamingTurn && !state.isAudioPlaying) {
+      // Gently stay idle or let user tap again if mic ended without speech
+      setOrbState("idle");
+    }
+  };
+
+  try {
+    recognition.start();
+  } catch {
+    state.isRecognizing = false;
+    state.callActive = false;
+    setOrbState("idle");
+  }
+}
+
+function stopSpeechRecognition() {
+  if (state.recognition) {
+    try {
+      state.recognition.onresult = null;
+      state.recognition.onerror = null;
+      state.recognition.onend = null;
+      state.recognition.abort();
+    } catch {
+      // ignore
+    }
+    state.recognition = null;
+  }
+  state.isRecognizing = false;
+}
+
+// MediaRecorder for Groq Whisper Roster Biasing
+function pickSupportedAudioMime() {
+  if (typeof MediaRecorder === "undefined") return "";
+  for (const mime of ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"]) {
+    if (MediaRecorder.isTypeSupported(mime)) return mime;
+  }
+  return "";
+}
+
+async function startAudioRecorder() {
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+    state.callActive = false;
+    setOrbState("idle");
+    showToast(
+      state.language === "es"
+        ? "Micrófono no disponible en este navegador."
+        : "Microphone unavailable in this browser.",
+      "error",
+    );
+    return;
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    state.mediaStream = stream;
+    state.audioChunks = [];
+
+    const mimeType = pickSupportedAudioMime();
+    const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    state.mediaRecorder = recorder;
+    state.isRecordingAudio = true;
+
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) state.audioChunks.push(e.data);
+    };
+
+    recorder.onstop = () => {
+      const finalMime = recorder.mimeType || mimeType || "audio/webm";
+      const blob = new Blob(state.audioChunks, { type: finalMime });
+      cleanupMediaRecorder();
+      if (blob.size > 0) {
+        sendAudioTurnBlob(blob, finalMime);
+      } else {
+        setOrbState("idle");
+      }
+    };
+
+    recorder.start();
+    setOrbState(
+      "listening",
+      state.language === "es" ? "Escuchando (Whisper)… pulsa para enviar" : "Listening (Whisper)… tap to send",
+    );
+  } catch (err) {
+    cleanupMediaRecorder();
+    state.callActive = false;
+    setOrbState("idle");
+    showToast(
+      state.language === "es"
+        ? `No se pudo abrir el micrófono: ${err?.message || "permiso denegado"}`
+        : `Microphone access failed: ${err?.message || "permission denied"}`,
+      "error",
+    );
+  }
+}
+
+function stopAudioRecorder() {
+  if (!state.isRecordingAudio) return;
+  state.isRecordingAudio = false;
+  if (state.mediaRecorder && state.mediaRecorder.state !== "inactive") {
+    try {
+      state.mediaRecorder.stop();
+    } catch {
+      cleanupMediaRecorder();
+    }
+  } else {
+    cleanupMediaRecorder();
+  }
+}
+
+function cancelAudioRecorder() {
+  if (state.mediaRecorder) {
+    state.mediaRecorder.onstop = null;
+    try {
+      if (state.mediaRecorder.state !== "inactive") state.mediaRecorder.stop();
+    } catch {
+      // ignore
+    }
+  }
+  cleanupMediaRecorder();
+}
+
+function cleanupMediaRecorder() {
+  if (state.mediaStream) {
+    state.mediaStream.getTracks().forEach((tr) => tr.stop());
+    state.mediaStream = null;
+  }
+  state.mediaRecorder = null;
+  state.isRecordingAudio = false;
+}
+
+// ============================================================================
+// WebSocket Real-Time Voice Channel (/ws/voice/{session_id})
 // ============================================================================
 
 function getWsUrl() {
@@ -674,20 +1099,8 @@ function getWsUrl() {
   return `${protocol}//${window.location.host}/ws/voice/${encodeURIComponent(state.sessionId)}`;
 }
 
-function setWsStatus(status) {
-  if (status === "connected") {
-    el.wsStatusDot.className = "status-dot connected";
-    el.wsStatusLabel.textContent = "WS Connected";
-    el.wsStatusPill.className = "pill pill-emerald";
-  } else if (status === "reconnecting") {
-    el.wsStatusDot.className = "status-dot reconnecting";
-    el.wsStatusLabel.textContent = "WS Reconnecting…";
-    el.wsStatusPill.className = "pill pill-amber";
-  } else {
-    el.wsStatusDot.className = "status-dot error";
-    el.wsStatusLabel.textContent = "WS Offline (HTTP fallback)";
-    el.wsStatusPill.className = "pill pill-rose";
-  }
+function setWsIndicator(status) {
+  el.wsDot.className = `live-dot ${status}`;
 }
 
 function connectWebSocket() {
@@ -705,7 +1118,7 @@ function connectWebSocket() {
     state.ws = null;
   }
 
-  setWsStatus("reconnecting");
+  setWsIndicator("reconnecting");
 
   try {
     const ws = new WebSocket(getWsUrl());
@@ -715,7 +1128,7 @@ function connectWebSocket() {
       if (state.ws !== ws) return;
       state.wsConnected = true;
       state.wsReconnectAttempt = 0;
-      setWsStatus("connected");
+      setWsIndicator("connected");
     };
 
     ws.onmessage = (event) => {
@@ -737,14 +1150,14 @@ function connectWebSocket() {
     ws.onclose = () => {
       if (state.ws !== ws) return;
       state.wsConnected = false;
-      setWsStatus("reconnecting");
-      const delay = Math.min(10000, 1000 * Math.pow(1.8, state.wsReconnectAttempt));
+      setWsIndicator("reconnecting");
+      const delay = Math.min(10000, 1000 * Math.pow(1.7, state.wsReconnectAttempt));
       state.wsReconnectAttempt += 1;
       state.wsReconnectTimer = window.setTimeout(connectWebSocket, delay);
     };
   } catch {
     state.wsConnected = false;
-    setWsStatus("offline");
+    setWsIndicator("error");
   }
 }
 
@@ -754,207 +1167,39 @@ function wsSend(payload) {
   return true;
 }
 
-function ensureActiveAssistantMessage() {
-  if (state.activeAssistantMsg) return state.activeAssistantMsg;
-  const msg = {
-    id: `asst-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    role: "assistant",
-    sentences: [],
-    text: "",
-    toolCalls: [],
-    grounding: null,
-    abstained: false,
-    interruptedAt: null,
-    ttfaMs: null,
-    trace: null,
-    streaming: true,
-    receivedSentenceAudio: false,
-  };
-  state.messages.push(msg);
-  state.activeAssistantMsg = msg;
-  return msg;
+function prepareNewTurn(userText) {
+  stopAllAudioPlayback();
+  state.spokenSentencesCompleted = 0;
+  state.isStreamingTurn = true;
+  state.lastUserText = userText;
+  state.lastUserInterim = false;
+  state.currentSentences = [];
+  state.currentToolCalls = [];
+  state.currentGrounding = null;
+  state.currentTtfaMs = null;
+  state.currentTrace = null;
+  renderSubtitles();
+  setOrbState("thinking");
 }
 
-function handleWsEvent(evt) {
-  const type = evt?.type;
-
-  if (type === "status") {
-    setPipelineStage(evt.stage, evt.detail || "");
-    return;
-  }
-
-  if (type === "transcript") {
-    if (state.activeUserVoiceMsg) {
-      state.activeUserVoiceMsg.text = evt.text || "(empty transcript)";
-      state.activeUserVoiceMsg.sttMs = evt.stt_ms;
-      state.activeUserVoiceMsg.rosterPromptUsed = evt.roster_prompt_used || "";
-      state.activeUserVoiceMsg.transcribing = false;
-      state.activeUserVoiceMsg = null;
-    } else {
-      state.messages.push({
-        id: `user-${Date.now()}`,
-        role: "user",
-        text: evt.text || "",
-        sttMs: evt.stt_ms,
-        rosterPromptUsed: evt.roster_prompt_used || "",
-      });
-    }
-    renderChatTimeline();
-    return;
-  }
-
-  if (type === "tool_call") {
-    const assistant = ensureActiveAssistantMessage();
-    if (evt.record) {
-      assistant.toolCalls.push(evt.record);
-      renderChatTimeline();
-    }
-    return;
-  }
-
-  if (type === "sentence") {
-    const assistant = ensureActiveAssistantMessage();
-    const idx = typeof evt.index === "number" ? evt.index : assistant.sentences.length;
-    assistant.sentences[idx] = evt.text || "";
-    assistant.text = assistant.sentences.filter(Boolean).join(" ");
-    if (evt.ttfa_ms !== undefined && evt.ttfa_ms !== null && assistant.ttfaMs === null) {
-      assistant.ttfaMs = evt.ttfa_ms;
-    }
-    if (evt.audio_b64) {
-      assistant.receivedSentenceAudio = true;
-      enqueueSentenceAudio({
-        index: idx,
-        text: evt.text,
-        audio_b64: evt.audio_b64,
-        audio_mime: evt.audio_mime,
-        messageId: assistant.id,
-      });
-    }
-    renderChatTimeline();
-    if (state.isAudioPlaying) {
-      highlightSpeakingSentence(state.speakingTurnMessageId, state.speakingSentenceIndex);
-    }
-    return;
-  }
-
-  if (type === "turn_complete") {
-    const resp = evt.response;
-    finalizeAssistantTurn(resp);
-    return;
-  }
-
-  if (type === "interrupted") {
-    const kept = evt.kept_sentences ?? state.spokenSentencesCompleted;
-    stopQueuedAudioOnly();
-    if (state.activeAssistantMsg) {
-      state.activeAssistantMsg.interruptedAt = kept;
-      if (evt.truncated_text) {
-        state.activeAssistantMsg.text = evt.truncated_text;
-      }
-      state.activeAssistantMsg.streaming = false;
-      state.activeAssistantMsg = null;
-    }
-    state.isStreamingTurn = false;
-    setPipelineStage("idle", `Interrupted at sentence #${kept}`);
-    renderChatTimeline();
-    loadTraces();
-    return;
-  }
-
-  if (type === "error") {
-    state.isStreamingTurn = false;
-    if (state.activeAssistantMsg) {
-      state.activeAssistantMsg.streaming = false;
-      if (!state.activeAssistantMsg.text) {
-        state.activeAssistantMsg.text = `Error: ${evt.message || "Unknown server error"}`;
-      }
-      state.activeAssistantMsg = null;
-    }
-    setPipelineStage("idle", "Error");
-    showToast(evt.message || "Voice pipeline error", "error");
-    renderChatTimeline();
-  }
-}
-
-function finalizeAssistantTurn(resp) {
-  const assistant = ensureActiveAssistantMessage();
-  if (resp) {
-    assistant.text = resp.answer || assistant.text;
-    if (Array.isArray(resp.spoken_sentences) && resp.spoken_sentences.length) {
-      assistant.sentences = resp.spoken_sentences;
-    }
-    assistant.abstained = Boolean(resp.abstained);
-    assistant.trace = resp.trace || null;
-    if (resp.trace) {
-      assistant.grounding = resp.trace.grounding || null;
-      if (Array.isArray(resp.trace.tool_calls) && resp.trace.tool_calls.length) {
-        assistant.toolCalls = resp.trace.tool_calls;
-      }
-      if (resp.trace.interrupted_at_sentence !== null && resp.trace.interrupted_at_sentence !== undefined) {
-        assistant.interruptedAt = resp.trace.interrupted_at_sentence;
-      }
-      if (resp.trace.latency?.ttfa_ms !== undefined) {
-        assistant.ttfaMs = resp.trace.latency.ttfa_ms;
-      }
-      inspectTrace(resp.trace);
-    }
-    // If no streamed sentence chunks arrived (e.g., HTTP fallback), play full audio_b64
-    if (!assistant.receivedSentenceAudio && resp.audio_b64 && state.withAudio) {
-      enqueueSentenceAudio({
-        index: 0,
-        text: assistant.text,
-        audio_b64: resp.audio_b64,
-        audio_mime: resp.audio_mime || "audio/mpeg",
-        messageId: assistant.id,
-      });
-    }
-  }
-  assistant.streaming = false;
-  state.activeAssistantMsg = null;
-  state.isStreamingTurn = false;
-  if (!state.isAudioPlaying) {
-    setPipelineStage("idle", "");
-  }
-  renderChatTimeline();
-  loadTraces();
-}
-
-// ============================================================================
-// Sending Text & Voice Turns (WS Primary + HTTP Fallback)
-// ============================================================================
-
-async function submitTextTurn(rawText) {
+async function sendSpokenTextTurn(rawText) {
   const text = (rawText || "").trim();
   if (!text) return;
 
-  // Auto barge-in if assistant is currently speaking
-  if (state.isAudioPlaying || state.audioQueue.length > 0 || state.briefingPlaying) {
-    triggerBargeIn(true);
-  }
-
-  state.spokenSentencesCompleted = 0;
-  state.isStreamingTurn = true;
-
-  state.messages.push({
-    id: `user-${Date.now()}`,
-    role: "user",
-    text,
-  });
-  ensureActiveAssistantMessage();
-  renderChatTimeline();
-  setPipelineStage("thinking", "Processing query…");
+  unlockAudioPlayback();
+  prepareNewTurn(text);
 
   if (state.ws && state.wsConnected) {
-    const ok = wsSend({
+    const sent = wsSend({
       type: "text_turn",
       text,
       language: state.language,
-      with_audio: state.withAudio,
+      with_audio: true,
     });
-    if (ok) return;
+    if (sent) return;
   }
 
-  // Graceful HTTP fallback: POST /api/chat
+  // Graceful HTTP fallback
   try {
     const res = await fetch("/api/chat", {
       method: "POST",
@@ -963,45 +1208,24 @@ async function submitTextTurn(rawText) {
         message: text,
         session_id: state.sessionId,
         language: state.language,
-        with_audio: state.withAudio,
+        with_audio: true,
       }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    finalizeAssistantTurn(data);
+    finalizeTurnResponse(data);
   } catch (err) {
     state.isStreamingTurn = false;
-    if (state.activeAssistantMsg) {
-      state.activeAssistantMsg.streaming = false;
-      state.activeAssistantMsg.text = `Request failed: ${err.message}`;
-      state.activeAssistantMsg = null;
-    }
-    setPipelineStage("idle", "Error");
-    showToast(`Chat request failed: ${err.message}`, "error");
-    renderChatTimeline();
+    setOrbState("idle");
+    showToast(`Error: ${err.message}`, "error");
   }
 }
 
-async function submitAudioBlob(blob, mimeType) {
-  if (!blob || blob.size === 0) {
-    showToast("Recorded audio was empty — try holding the mic a bit longer.", "info");
-    return;
-  }
-
-  state.spokenSentencesCompleted = 0;
-  state.isStreamingTurn = true;
-
-  const userVoiceMsg = {
-    id: `user-voice-${Date.now()}`,
-    role: "user",
-    text: "Transcribing voice query…",
-    transcribing: true,
-  };
-  state.messages.push(userVoiceMsg);
-  state.activeUserVoiceMsg = userVoiceMsg;
-  ensureActiveAssistantMessage();
-  renderChatTimeline();
-  setPipelineStage("stt", "Transcribing speech…");
+async function sendAudioTurnBlob(blob, mimeType) {
+  unlockAudioPlayback();
+  prepareNewTurn(state.language === "es" ? "Transcribiendo voz…" : "Transcribing voice…");
+  state.lastUserInterim = true;
+  renderSubtitles();
 
   if (state.ws && state.wsConnected) {
     try {
@@ -1011,728 +1235,247 @@ async function submitAudioBlob(blob, mimeType) {
         audio_b64,
         mime_type: mimeType || blob.type || "audio/webm",
         language: state.language,
-        with_audio: state.withAudio,
+        with_audio: true,
       });
       if (sent) return;
     } catch (err) {
-      showToast(`Audio encode error: ${err.message}`, "error");
+      showToast(`Audio error: ${err.message}`, "error");
     }
   }
 
-  // Graceful HTTP fallback: POST /api/voice/turn (FormData)
+  // HTTP fallback
   try {
     const fd = new FormData();
-    fd.append("audio", blob, "voice_turn.webm");
+    fd.append("audio", blob, "voice.webm");
     fd.append("session_id", state.sessionId);
     fd.append("language", state.language);
-    fd.append("with_audio", String(state.withAudio));
+    fd.append("with_audio", "true");
 
-    const res = await fetch("/api/voice/turn", {
-      method: "POST",
-      body: fd,
-    });
+    const res = await fetch("/api/voice/turn", { method: "POST", body: fd });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    if (state.activeUserVoiceMsg) {
-      state.activeUserVoiceMsg.text = data?.trace?.user_text || "(voice query)";
-      state.activeUserVoiceMsg.sttMs = data?.trace?.latency?.stt_ms;
-      state.activeUserVoiceMsg.transcribing = false;
-      state.activeUserVoiceMsg = null;
-    }
-    finalizeAssistantTurn(data);
+    state.lastUserText = data?.trace?.user_text || state.lastUserText;
+    state.lastUserInterim = false;
+    finalizeTurnResponse(data);
   } catch (err) {
     state.isStreamingTurn = false;
-    if (state.activeUserVoiceMsg) {
-      state.activeUserVoiceMsg.text = "(voice upload failed)";
-      state.activeUserVoiceMsg.transcribing = false;
-      state.activeUserVoiceMsg = null;
-    }
-    if (state.activeAssistantMsg) {
-      state.activeAssistantMsg.streaming = false;
-      state.activeAssistantMsg.text = `Voice turn failed: ${err.message}`;
-      state.activeAssistantMsg = null;
-    }
-    setPipelineStage("idle", "Error");
+    setOrbState("idle");
     showToast(`Voice turn failed: ${err.message}`, "error");
-    renderChatTimeline();
   }
 }
 
-// ============================================================================
-// Microphone Recording (MediaRecorder API)
-// ============================================================================
+function handleWsEvent(evt) {
+  const type = evt?.type;
 
-function pickSupportedAudioMime() {
-  if (typeof MediaRecorder === "undefined") return "";
-  const candidates = [
-    "audio/webm;codecs=opus",
-    "audio/webm",
-    "audio/ogg;codecs=opus",
-    "audio/mp4",
-  ];
-  for (const mime of candidates) {
-    if (MediaRecorder.isTypeSupported(mime)) return mime;
-  }
-  return "";
-}
-
-async function startRecording() {
-  showMicNotice("");
-
-  if (
-    !navigator.mediaDevices ||
-    typeof navigator.mediaDevices.getUserMedia !== "function" ||
-    typeof MediaRecorder === "undefined"
-  ) {
-    showMicNotice(
-      "Microphone recording is not supported in this browser or insecure context. You can still type or click any quick-ask NBA chip below.",
-    );
-    return;
-  }
-
-  // Trigger barge-in immediately if assistant or briefing is currently speaking
-  if (state.isAudioPlaying || state.audioQueue.length > 0 || state.briefingPlaying) {
-    triggerBargeIn(true);
-  }
-
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    state.mediaStream = stream;
-    state.audioChunks = [];
-
-    const mimeType = pickSupportedAudioMime();
-    const recorder = mimeType
-      ? new MediaRecorder(stream, { mimeType })
-      : new MediaRecorder(stream);
-
-    state.mediaRecorder = recorder;
-    state.isRecording = true;
-    state.recordingStartedAt = Date.now();
-
-    recorder.ondataavailable = (e) => {
-      if (e.data && e.data.size > 0) {
-        state.audioChunks.push(e.data);
-      }
-    };
-
-    recorder.onstop = () => {
-      const finalMime = recorder.mimeType || mimeType || "audio/webm";
-      const blob = new Blob(state.audioChunks, { type: finalMime });
-      cleanupMediaStream();
-      submitAudioBlob(blob, finalMime);
-    };
-
-    recorder.start();
-    updateMicUi(true);
-    setPipelineStage("stt", "Listening…");
-
-    state.recordingTimerId = window.setInterval(() => {
-      const elapsedSec = (Date.now() - state.recordingStartedAt) / 1000;
-      el.micTimer.textContent = fmtTimeSec(elapsedSec);
-    }, 200);
-  } catch (err) {
-    cleanupMediaStream();
-    updateMicUi(false);
-    const reason =
-      err?.name === "NotAllowedError" || err?.name === "PermissionDeniedError"
-        ? "Microphone permission was denied. Allow mic access in your browser address bar, or use text input & quick-ask chips below."
-        : `Could not access microphone (${err?.message || "unknown error"}). Use text input below as a fallback.`;
-    showMicNotice(reason);
-    showToast("Microphone unavailable — text console ready.", "error");
-  }
-}
-
-function stopRecording() {
-  if (!state.isRecording) return;
-  state.isRecording = false;
-  updateMicUi(false);
-  if (state.recordingTimerId) {
-    clearInterval(state.recordingTimerId);
-    state.recordingTimerId = null;
-  }
-  if (state.mediaRecorder && state.mediaRecorder.state !== "inactive") {
-    try {
-      state.mediaRecorder.stop();
-    } catch {
-      cleanupMediaStream();
+  if (type === "status") {
+    const stage = (evt.stage || "idle").toLowerCase();
+    if (stage === "stt") {
+      setOrbState("thinking", state.language === "es" ? "Transcribiendo voz…" : "Transcribing speech…");
+    } else if (stage === "thinking" || stage === "tools") {
+      setOrbState("thinking");
+    } else if (stage === "speaking") {
+      setOrbState("speaking");
+    } else if (stage === "idle" && !state.isAudioPlaying && !state.briefingPlaying && !state.isRecognizing) {
+      setOrbState("idle");
     }
-  } else {
-    cleanupMediaStream();
-  }
-}
-
-function cleanupMediaStream() {
-  if (state.recordingTimerId) {
-    clearInterval(state.recordingTimerId);
-    state.recordingTimerId = null;
-  }
-  if (state.mediaStream) {
-    state.mediaStream.getTracks().forEach((t) => t.stop());
-    state.mediaStream = null;
-  }
-  state.mediaRecorder = null;
-  state.isRecording = false;
-}
-
-function updateMicUi(recording) {
-  el.micBtn.classList.toggle("recording", recording);
-  el.micBtn.setAttribute("aria-pressed", String(recording));
-  el.micBtnLabel.textContent = recording ? "Recording… Release / Click" : "Hold to Talk";
-  el.micTimer.classList.toggle("hidden", !recording);
-  if (!recording) el.micTimer.textContent = "0:00";
-}
-
-// ============================================================================
-// Chat Timeline Rendering
-// ============================================================================
-
-function renderChatTimeline() {
-  if (!state.messages.length) {
-    el.chatTimeline.innerHTML = "";
-    el.chatTimeline.appendChild(el.welcomeBanner);
-    el.welcomeBanner.classList.remove("hidden");
     return;
   }
 
-  const inspectedId = state.inspectedTrace?.turn_id || null;
+  if (type === "transcript") {
+    state.lastUserText = evt.text || "";
+    state.lastUserInterim = false;
+    renderSubtitles();
+    return;
+  }
 
-  const html = state.messages
-    .map((m) => {
-      if (m.role === "user") {
-        const sttBadge =
-          m.sttMs !== undefined && m.sttMs !== null
-            ? `<span class="pill pill-mono pill-neutral" title="${escapeHtml(m.rosterPromptUsed ? `Roster bias: ${m.rosterPromptUsed}` : "Speech-to-text latency")}">STT ${escapeHtml(fmtMs(m.sttMs))}</span>`
-            : "";
-        return `
-          <div class="msg-row user">
-            <div class="msg-bubble">${escapeHtml(m.text)}</div>
-            ${sttBadge ? `<div class="msg-sub-meta">${sttBadge}</div>` : ""}
-          </div>
-        `;
+  if (type === "tool_call") {
+    if (evt.record) {
+      state.currentToolCalls.push(evt.record);
+      renderSubtitles();
+    }
+    return;
+  }
+
+  if (type === "sentence") {
+    const idx = typeof evt.index === "number" ? evt.index : state.currentSentences.length;
+    state.currentSentences[idx] = evt.text || "";
+    if (evt.ttfa_ms !== undefined && evt.ttfa_ms !== null && state.currentTtfaMs === null) {
+      state.currentTtfaMs = evt.ttfa_ms;
+    }
+    renderSubtitles();
+    if (evt.audio_b64) {
+      enqueueSentenceAudio({
+        index: idx,
+        audio_b64: evt.audio_b64,
+        audio_mime: evt.audio_mime,
+      });
+    }
+    return;
+  }
+
+  if (type === "turn_complete") {
+    finalizeTurnResponse(evt.response);
+    return;
+  }
+
+  if (type === "interrupted") {
+    stopAllAudioPlayback();
+    state.isStreamingTurn = false;
+    if (evt.truncated_text) {
+      state.currentSentences = [evt.truncated_text];
+    }
+    setOrbState("idle", t("interrupted"));
+    renderSubtitles();
+    loadTraces();
+    return;
+  }
+
+  if (type === "error") {
+    state.isStreamingTurn = false;
+    setOrbState("idle");
+    showToast(evt.message || "Voice pipeline error", "error");
+  }
+}
+
+function finalizeTurnResponse(resp) {
+  state.isStreamingTurn = false;
+  if (resp) {
+    if (Array.isArray(resp.spoken_sentences) && resp.spoken_sentences.length) {
+      state.currentSentences = resp.spoken_sentences;
+    } else if (resp.answer && !state.currentSentences.length) {
+      state.currentSentences = [resp.answer];
+    }
+
+    if (resp.trace) {
+      state.currentTrace = resp.trace;
+      state.currentGrounding = resp.trace.grounding || null;
+      if (Array.isArray(resp.trace.tool_calls) && resp.trace.tool_calls.length) {
+        state.currentToolCalls = resp.trace.tool_calls;
       }
-
-      // Assistant bubble
-      const toolsHtml =
-        Array.isArray(m.toolCalls) && m.toolCalls.length
-          ? `<div class="msg-tools-strip">${m.toolCalls
-              .map((tc) => {
-                const failed = tc.success === false;
-                const rows = tc.row_count !== undefined ? ` · ${tc.row_count}r` : "";
-                const dur = tc.duration_ms !== undefined ? ` · ${fmtMs(tc.duration_ms)}` : "";
-                return `<span class="tool-pill ${failed ? "failed" : ""}">${escapeHtml(tc.tool_name)}${escapeHtml(rows)}${escapeHtml(dur)}</span>`;
-              })
-              .join("")}</div>`
-          : "";
-
-      let bodyHtml = "";
-      if (Array.isArray(m.sentences) && m.sentences.length) {
-        bodyHtml = m.sentences
-          .map((s, idx) => {
-            if (!s) return "";
-            const isSpeakingThis =
-              state.isAudioPlaying &&
-              state.speakingTurnMessageId === m.id &&
-              state.speakingSentenceIndex === idx;
-            return `<span class="msg-sentence ${isSpeakingThis ? "speaking-now" : ""}" data-msg-id="${escapeHtml(m.id)}" data-sent-idx="${idx}">${escapeHtml(s)}</span> `;
-          })
-          .join("");
-      } else if (m.text) {
-        bodyHtml = escapeHtml(m.text);
-      } else if (m.streaming) {
-        bodyHtml = `<span class="muted-xs">Thinking &amp; querying NBA warehouse…</span>`;
+      if (resp.trace.latency?.ttfa_ms !== undefined) {
+        state.currentTtfaMs = resp.trace.latency.ttfa_ms;
       }
+      inspectTrace(resp.trace);
+    }
 
-      if (m.streaming) {
-        bodyHtml += `<span class="streaming-cursor" aria-hidden="true"></span>`;
-      }
+    // Play full response audio if no streamed sentence chunks arrived (e.g., HTTP fallback)
+    if (!state.isAudioPlaying && !state.audioQueue.length && resp.audio_b64) {
+      enqueueSentenceAudio({
+        index: 0,
+        audio_b64: resp.audio_b64,
+        audio_mime: resp.audio_mime || "audio/mpeg",
+      });
+    }
+  }
+
+  renderSubtitles();
+  if (!state.isAudioPlaying && !state.audioQueue.length) {
+    if (state.callActive) {
+      setOrbState("idle");
+      window.setTimeout(() => {
+        if (state.callActive && !state.isAudioPlaying && !state.isStreamingTurn) {
+          beginListeningTurn();
+        }
+      }, 350);
+    } else {
+      setOrbState("idle");
+    }
+  }
+  loadTraces();
+}
+
+// ============================================================================
+// Scoreboard Strip (GET /api/slate)
+// ============================================================================
+
+async function loadSlate() {
+  try {
+    const res = await fetch("/api/slate");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    state.slateGames = Array.isArray(data.games) ? data.games : [];
+    state.slateStorylines = Array.isArray(data.storylines) ? data.storylines : [];
+    if (data.date) {
+      state.latestDate = data.date;
+      el.slateDateText.textContent = data.date;
+      el.scoreboardDate.textContent = data.date;
+    }
+    renderScoreboard();
+  } catch (err) {
+    el.scoreboardGrid.innerHTML = `<div class="scoreboard-empty">${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function renderScoreboard() {
+  if (!state.slateGames.length) {
+    el.scoreboardGrid.innerHTML = `<div class="scoreboard-empty">${escapeHtml(t("noGames"))}</div>`;
+    return;
+  }
+
+  const storylineByGameId = new Map();
+  state.slateStorylines.forEach((s) => {
+    if (s.game_id) storylineByGameId.set(s.game_id, s);
+  });
+
+  const favSet = new Set(state.favoriteTeams.map((f) => String(f).toUpperCase()));
+
+  el.scoreboardGrid.innerHTML = state.slateGames
+    .map((g) => {
+      const away = String(g.away_team || "").toUpperCase();
+      const home = String(g.home_team || "").toUpperCase();
+      const awayScore = Number(g.away_score ?? 0);
+      const homeScore = Number(g.home_score ?? 0);
+      const awayWon = awayScore > homeScore;
+      const homeWon = homeScore > awayScore;
+      const isFav = favSet.has(away) || favSet.has(home);
 
       const badges = [];
-      if (m.grounding) {
-        if (m.grounding.passed) {
-          badges.push(`<span class="pill pill-emerald" title="${escapeHtml(m.grounding.summary || "Numeric grounding verified")}">✓ Verified</span>`);
-        } else {
-          badges.push(`<span class="pill pill-amber" title="${escapeHtml(m.grounding.summary || "Unverified numbers detected")}">⚠ Warning</span>`);
-        }
+      if (isFav) badges.push('<span class="micro-badge badge-fav" title="Equipo favorito">★</span>');
+      if (Number(g.overtime_periods) > 0) {
+        const otText = Number(g.overtime_periods) > 1 ? `${g.overtime_periods}OT` : "OT";
+        badges.push(`<span class="micro-badge badge-ot">${escapeHtml(otText)}</span>`);
+      } else if (g.is_close_game) {
+        badges.push('<span class="micro-badge badge-clutch">Clutch</span>');
       }
-      if (m.abstained) {
-        badges.push(`<span class="pill pill-violet">Abstained</span>`);
-      }
-      if (m.interruptedAt !== null && m.interruptedAt !== undefined) {
-        badges.push(`<span class="pill pill-rose">Interrupted at sentence #${escapeHtml(m.interruptedAt)}</span>`);
-      }
-      if (m.ttfaMs !== null && m.ttfaMs !== undefined) {
-        badges.push(`<span class="pill pill-mono pill-cyan">TTFA ${escapeHtml(fmtMs(m.ttfaMs))}</span>`);
+      if (g.is_upset) {
+        badges.push('<span class="micro-badge badge-upset">Upset</span>');
       }
 
-      const traceTurnId = m.trace?.turn_id || "";
-      const inspectBtn = m.trace
-        ? `<button type="button" class="inspect-link-btn" data-inspect-msg="${escapeHtml(m.id)}">Inspect Trace</button>`
-        : "";
-
-      const metaRow =
-        badges.length || inspectBtn
-          ? `<div class="msg-meta-row">${badges.join("")}${inspectBtn}</div>`
-          : "";
-
-      const isSelected = Boolean(inspectedId && traceTurnId === inspectedId);
+      const story = storylineByGameId.get(g.game_id);
+      const subText = story?.top_performer || g.headline || `${g.away_team_name || away} @ ${g.home_team_name || home}`;
 
       return `
-        <div class="msg-row assistant ${isSelected ? "selected-trace" : ""}">
-          <div class="msg-bubble">
-            ${toolsHtml}
-            <div class="msg-text">${bodyHtml}</div>
-            ${metaRow}
+        <button
+          type="button"
+          class="game-card ${isFav ? "is-fav" : ""}"
+          data-away="${escapeHtml(g.away_team_name || away)}"
+          data-home="${escapeHtml(g.home_team_name || home)}"
+          data-matchup="${escapeHtml(away)} @ ${escapeHtml(home)}"
+        >
+          <div class="game-card-top">
+            <span class="game-date-tag mono">${escapeHtml(g.game_date || state.latestDate || "")}</span>
+            <div class="game-badges">${badges.join("")}</div>
           </div>
-        </div>
-      `;
-    })
-    .join("");
-
-  el.chatTimeline.innerHTML = html;
-  el.chatTimeline.scrollTop = el.chatTimeline.scrollHeight;
-}
-
-// ============================================================================
-// Tab 1: Latency Waterfall, Entity Resolution, Tools & Grounding Inspector
-// ============================================================================
-
-function inspectTrace(trace) {
-  if (!trace) return;
-  state.inspectedTrace = trace;
-
-  el.inspectedTurnId.textContent = trace.turn_id ? `#${trace.turn_id.slice(0, 12)}` : "Latest turn";
-  el.inspectedProviders.textContent = `${trace.provider_llm || "—"} · ${trace.provider_stt || "—"} · ${trace.provider_tts || "—"}`;
-
-  renderWaterfall(trace.latency || {});
-  renderEntityInspector(trace.resolved_entities || {});
-  renderToolsInspector(trace.tool_calls || []);
-  renderGroundingInspector(trace.grounding || null);
-  renderLatestEconomicsCard(trace.economics || null);
-  renderChatTimeline();
-  highlightActiveTraceRow(trace.turn_id);
-}
-
-function renderWaterfall(lat) {
-  const vad = Number(lat.vad_ms) || 0;
-  const stt = Number(lat.stt_ms) || 0;
-  const entity = Number(lat.entity_resolve_ms) || 0;
-  const tools = Number(lat.tools_ms) || 0;
-  const llmTtft = Number(lat.llm_ttft_ms) || 0;
-  const ttsFirst = Number(lat.tts_first_chunk_ms) || 0;
-  const verifier = Number(lat.verifier_ms) || 0;
-  const llmTotal = Number(lat.llm_total_ms) || 0;
-  const ttfa = Number(lat.ttfa_ms) || 0;
-  const total = Number(lat.total_ms) || 0;
-
-  el.wfTtfaVal.textContent = fmtMs(ttfa);
-  el.wfTotalVal.textContent = fmtMs(total);
-  el.wfTtftToolsVal.textContent = `${fmtMs(llmTtft)} / ${fmtMs(tools)}`;
-
-  const stages = [
-    { key: "vad", label: "VAD", ms: vad, color: "wf-color-vad" },
-    { key: "stt", label: "STT", ms: stt, color: "wf-color-stt" },
-    { key: "entity", label: "Entity Resolve", ms: entity, color: "wf-color-entity" },
-    { key: "tools", label: "Tools (SQL/RAG)", ms: tools, color: "wf-color-tools" },
-    { key: "llm", label: "LLM TTFT", ms: llmTtft, color: "wf-color-llm" },
-    { key: "tts", label: "TTS 1st Chunk", ms: ttsFirst, color: "wf-color-tts" },
-    { key: "verifier", label: "Grounding Verifier", ms: verifier, color: "wf-color-verifier" },
-  ];
-
-  const sumStages = stages.reduce((acc, s) => acc + s.ms, 0);
-  const scaleMax = Math.max(total, ttfa, sumStages, llmTotal, 1);
-  el.wfScaleLabel.textContent = `Scale: ${fmtMs(scaleMax)}`;
-
-  // Stacked summary bar (TTFA path)
-  const stackedSum = Math.max(sumStages, 1);
-  el.waterfallStacked.innerHTML = stages
-    .filter((s) => s.ms > 0)
-    .map((s) => {
-      const pct = Math.max(1.5, (s.ms / stackedSum) * 100);
-      return `<div class="wf-seg ${s.color}" style="width:${pct.toFixed(2)}%" title="${escapeHtml(s.label)}: ${escapeHtml(fmtMs(s.ms))}"></div>`;
-    })
-    .join("");
-
-  // Layered waterfall rows with sequential cumulative offsets
-  let cursor = 0;
-  el.waterfallRows.innerHTML = stages
-    .map((s) => {
-      const leftPct = Math.min(97, (cursor / scaleMax) * 100);
-      const widthPct = s.ms > 0 ? Math.max(1.5, Math.min(100 - leftPct, (s.ms / scaleMax) * 100)) : 0;
-      cursor += s.ms;
-      return `
-        <div class="wf-row">
-          <span class="wf-label">${escapeHtml(s.label)}</span>
-          <div class="wf-track" title="${escapeHtml(s.label)}: ${escapeHtml(fmtMs(s.ms))}">
-            ${s.ms > 0 ? `<div class="wf-bar ${s.color}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%"></div>` : ""}
+          <div class="game-score-line">
+            <div class="game-team-block ${awayWon ? "winner" : ""}">
+              <span class="team-code">${escapeHtml(away)}</span>
+              <span class="team-score mono">${escapeHtml(awayScore)}</span>
+            </div>
+            <span class="score-dash">—</span>
+            <div class="game-team-block right ${homeWon ? "winner" : ""}">
+              <span class="team-code">${escapeHtml(home)}</span>
+              <span class="team-score mono">${escapeHtml(homeScore)}</span>
+            </div>
           </div>
-          <span class="wf-ms">${escapeHtml(fmtMs(s.ms))}</span>
-        </div>
+          <div class="game-card-sub">${escapeHtml(subText)}</div>
+        </button>
       `;
     })
     .join("");
 }
 
-function renderEntityInspector(ent) {
-  const teams = Array.isArray(ent.teams) ? ent.teams : [];
-  const players = Array.isArray(ent.players) ? ent.players : [];
-  const rawMatches = ent.raw_matches && typeof ent.raw_matches === "object" ? Object.entries(ent.raw_matches) : [];
-  const usedCoref = Boolean(ent.used_coreference);
-
-  el.entityCorefBadge.textContent = usedCoref ? "Coreference Resolved" : "Direct Entities";
-  el.entityCorefBadge.className = `pill ${usedCoref ? "pill-violet" : "pill-neutral"}`;
-
-  if (!teams.length && !players.length && !ent.date_ref && !rawMatches.length) {
-    el.entityInspector.innerHTML = `<div class="empty-inline">No specific NBA entities resolved for this turn.</div>`;
-    return;
-  }
-
-  const teamChips = teams.length
-    ? teams.map((t) => `<span class="pill pill-orange pill-mono">${escapeHtml(t)}</span>`).join("")
-    : `<span class="muted-xs">None</span>`;
-
-  const playerChips = players.length
-    ? players.map((p) => `<span class="pill pill-cyan">${escapeHtml(p)}</span>`).join("")
-    : `<span class="muted-xs">None</span>`;
-
-  const rawHtml = rawMatches.length
-    ? rawMatches
-        .map(([k, v]) => `<span class="raw-match-chip">${escapeHtml(k)} → ${escapeHtml(v)}</span>`)
-        .join("")
-    : `<span class="muted-xs">None</span>`;
-
-  el.entityInspector.innerHTML = `
-    <div class="entity-grid">
-      <div class="entity-row">
-        <span class="entity-key">Teams</span>
-        <div class="chip-wrap">${teamChips}</div>
-      </div>
-      <div class="entity-row">
-        <span class="entity-key">Players</span>
-        <div class="chip-wrap">${playerChips}</div>
-      </div>
-      ${
-        ent.date_ref
-          ? `<div class="entity-row"><span class="entity-key">Date Ref</span><span class="pill pill-mono pill-neutral">${escapeHtml(ent.date_ref)}</span></div>`
-          : ""
-      }
-      <div class="entity-row">
-        <span class="entity-key">Matches</span>
-        <div class="raw-match-list">${rawHtml}</div>
-      </div>
-    </div>
-  `;
-}
-
-function renderToolsInspector(toolCalls) {
-  const list = Array.isArray(toolCalls) ? toolCalls : [];
-  el.toolsCountBadge.textContent = `${list.length} call${list.length === 1 ? "" : "s"}`;
-
-  if (!list.length) {
-    el.toolsInspector.innerHTML = `<div class="empty-inline">No tool calls executed for this turn.</div>`;
-    return;
-  }
-
-  el.toolsInspector.innerHTML = list
-    .map((tc) => {
-      const ok = tc.success !== false;
-      const argsJson = JSON.stringify(tc.arguments || {}, null, 2);
-      const errBlock = tc.error
-        ? `<pre class="json-pre" style="color:#fda4af">Error: ${escapeHtml(tc.error)}</pre>`
-        : "";
-      return `
-        <details class="tool-detail-card">
-          <summary>
-            <span class="tool-detail-name">${escapeHtml(tc.tool_name)}</span>
-            <span class="tool-detail-meta">
-              <span class="pill ${ok ? "pill-emerald" : "pill-rose"}">${ok ? "OK" : "ERR"}</span>
-              <span>${escapeHtml(tc.row_count ?? 0)} rows</span>
-              <span>${escapeHtml(fmtMs(tc.duration_ms))}</span>
-            </span>
-          </summary>
-          <pre class="json-pre">${escapeHtml(argsJson)}</pre>
-          ${errBlock}
-        </details>
-      `;
-    })
-    .join("");
-}
-
-function renderGroundingInspector(grounding) {
-  if (!grounding) {
-    el.groundingStatusPill.textContent = "—";
-    el.groundingStatusPill.className = "pill pill-neutral";
-    el.groundingInspector.innerHTML = `<div class="empty-inline">No grounding check recorded.</div>`;
-    return;
-  }
-
-  const passed = Boolean(grounding.passed);
-  const checked = Array.isArray(grounding.checked_numbers) ? grounding.checked_numbers : [];
-  const unverified = Array.isArray(grounding.unverified_numbers) ? grounding.unverified_numbers : [];
-  const voiceIssues = Array.isArray(grounding.voice_style_issues) ? grounding.voice_style_issues : [];
-
-  el.groundingStatusPill.textContent = passed ? "✓ PASS" : "⚠ REVIEW";
-  el.groundingStatusPill.className = `pill ${passed ? "pill-emerald" : "pill-rose"}`;
-
-  const checkedHtml = checked.length
-    ? checked.map((n) => `<span class="num-chip ok">${escapeHtml(n)}</span>`).join("")
-    : `<span class="muted-xs">No numeric claims</span>`;
-
-  const unverifiedHtml = unverified.length
-    ? unverified.map((n) => `<span class="num-chip bad">${escapeHtml(n)}</span>`).join("")
-    : `<span class="muted-xs">0 unverified</span>`;
-
-  const voiceHtml = voiceIssues.length
-    ? `<ul class="voice-issues-list">${voiceIssues.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul>`
-    : `<span class="pill pill-emerald">✓ Voice-style compliant (concise, spoken-ready)</span>`;
-
-  el.groundingInspector.innerHTML = `
-    <div class="grounding-banner ${passed ? "pass" : "fail"}">
-      <strong>${passed ? "Numeric Grounding Verified" : "Unverified Numbers Flagged"}</strong>
-      <span class="mono">${escapeHtml(checked.length - unverified.length)}/${escapeHtml(checked.length)} verified</span>
-    </div>
-    ${grounding.summary ? `<div class="muted-xs">${escapeHtml(grounding.summary)}</div>` : ""}
-    <div class="entity-grid">
-      <div class="entity-row">
-        <span class="entity-key">Checked</span>
-        <div class="chip-wrap">${checkedHtml}</div>
-      </div>
-      <div class="entity-row">
-        <span class="entity-key">Unverified</span>
-        <div class="chip-wrap">${unverifiedHtml}</div>
-      </div>
-      <div class="entity-row">
-        <span class="entity-key">Voice Style</span>
-        <div>${voiceHtml}</div>
-      </div>
-    </div>
-  `;
-}
-
 // ============================================================================
-// Tab 2: Unit Economics & Session Traces
-// ============================================================================
-
-function renderLatestEconomicsCard(econ) {
-  if (!econ) return;
-  const actual = Number(econ.actual_cost_usd) || 0;
-  const projOpenai = Number(econ.projected_openai_1k_turns_usd) || 0;
-  const projEleven = Number(econ.projected_elevenlabs_1k_turns_usd) || 0;
-  const projTotal = projOpenai + projEleven;
-
-  el.econActualCost.textContent = fmtUsd(actual, actual === 0 ? 2 : 4);
-  el.econActualMeta.textContent = `${econ.prompt_tokens ?? 0} prompt · ${econ.completion_tokens ?? 0} comp tok · ${econ.tts_characters ?? 0} TTS chars`;
-  el.econProjectedTotal.textContent = fmtUsd(projTotal, 2);
-  el.econProjectedBreakdown.textContent = `GPT-4o+Whisper: ${fmtUsd(projOpenai, 2)} · ElevenLabs: ${fmtUsd(projEleven, 2)}`;
-}
-
-async function loadTraces() {
-  try {
-    const res = await fetch("/api/traces?limit=25");
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    const traces = Array.isArray(data.traces) ? data.traces : [];
-    state.recentTraces = traces;
-    state.tracesSummary = data.summary || {};
-    renderTracesPanel(traces, state.tracesSummary);
-
-    // If nothing inspected yet, populate Tab 1 with the latest trace
-    if (!state.inspectedTrace && traces.length) {
-      inspectTrace(traces[traces.length - 1]);
-    }
-  } catch {
-    // Keep silent on initial load if server hasn't created traces yet
-  }
-}
-
-function renderTracesPanel(traces, summary) {
-  const totalTurns = summary.total_turns ?? summary.trace_count ?? traces.length;
-  el.tracesCountLabel.textContent = `${totalTurns} turn${totalTurns === 1 ? "" : "s"}`;
-  el.statTotalTurns.textContent = String(Math.round(Number(totalTurns) || 0));
-  el.statP50Ttfa.textContent = totalTurns ? fmtMs(summary.p50_ttfa_ms) : "—";
-  el.statP95Ttfa.textContent = totalTurns ? fmtMs(summary.p95_ttfa_ms) : "—";
-  el.statGroundingRate.textContent = totalTurns ? fmtPct(summary.grounding_pass_rate) : "—";
-
-  // Aggregate unit economics across session traces if available
-  if (traces.length) {
-    const totalActual = traces.reduce((acc, t) => acc + (Number(t.economics?.actual_cost_usd) || 0), 0);
-    const avgOpenai =
-      traces.reduce((acc, t) => acc + (Number(t.economics?.projected_openai_1k_turns_usd) || 0), 0) /
-      traces.length;
-    const avgEleven =
-      traces.reduce((acc, t) => acc + (Number(t.economics?.projected_elevenlabs_1k_turns_usd) || 0), 0) /
-      traces.length;
-    const latest = traces[traces.length - 1];
-
-    el.econActualCost.textContent = fmtUsd(totalActual, totalActual === 0 ? 2 : 4);
-    el.econActualMeta.textContent = `Latest: ${latest.economics?.prompt_tokens ?? 0}p / ${latest.economics?.completion_tokens ?? 0}c tok · ${latest.economics?.tts_characters ?? 0} chars`;
-    el.econProjectedTotal.textContent = fmtUsd(avgOpenai + avgEleven, 2);
-    el.econProjectedBreakdown.textContent = `GPT-4o+Whisper: ${fmtUsd(avgOpenai, 2)} · ElevenLabs: ${fmtUsd(avgEleven, 2)}`;
-  }
-
-  if (!traces.length) {
-    el.tracesTbody.innerHTML = `<tr><td colspan="5" class="empty-cell">No recorded turns yet.</td></tr>`;
-    return;
-  }
-
-  // Show newest first
-  const ordered = [...traces].reverse();
-  const activeId = state.inspectedTrace?.turn_id || null;
-
-  el.tracesTbody.innerHTML = ordered
-    .map((t) => {
-      const passed = t.grounding?.passed !== false;
-      const toolCount = Array.isArray(t.tool_calls) ? t.tool_calls.length : 0;
-      const isSelected = activeId && t.turn_id === activeId;
-      const intr =
-        t.interrupted_at_sentence !== null && t.interrupted_at_sentence !== undefined
-          ? ` <span class="pill pill-rose" title="Barge-in">INT#${escapeHtml(t.interrupted_at_sentence)}</span>`
-          : "";
-      return `
-        <tr class="clickable-row ${isSelected ? "active-row" : ""}" data-trace-id="${escapeHtml(t.turn_id)}">
-          <td class="query-cell" title="${escapeHtml(t.user_text)}">${escapeHtml(t.user_text)}${intr}</td>
-          <td class="num">${toolCount}</td>
-          <td class="num">${escapeHtml(fmtMs(t.latency?.ttfa_ms))}</td>
-          <td class="num">${escapeHtml(fmtMs(t.latency?.total_ms))}</td>
-          <td><span class="pill ${passed ? "pill-emerald" : "pill-rose"}">${passed ? "PASS" : "WARN"}</span></td>
-        </tr>
-      `;
-    })
-    .join("");
-}
-
-function highlightActiveTraceRow(turnId) {
-  const rows = el.tracesTbody.querySelectorAll("tr[data-trace-id]");
-  rows.forEach((row) => {
-    row.classList.toggle("active-row", row.getAttribute("data-trace-id") === turnId);
-  });
-}
-
-// ============================================================================
-// Tab 3: Eval Ablation Results
-// ============================================================================
-
-async function loadEvals() {
-  try {
-    const res = await fetch("/api/evals/latest");
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    state.evalsData = data;
-    renderEvals(data);
-  } catch (err) {
-    el.evalsContainer.innerHTML = `<div class="empty-inline">Could not fetch eval results (${escapeHtml(err.message)}).</div>`;
-  }
-}
-
-function scoreColorClass(val) {
-  const n = Number(val);
-  if (!Number.isFinite(n)) return "";
-  const ratio = n <= 1.0001 ? n : n / 100;
-  if (ratio >= 0.85) return "metric-cell-good";
-  if (ratio >= 0.65) return "metric-cell-mid";
-  return "metric-cell-low";
-}
-
-function renderEvals(data) {
-  if (!data || !data.available || !Array.isArray(data.variants) || !data.variants.length) {
-    el.evalsGeneratedAt.textContent = "Not run yet";
-    el.evalsContainer.innerHTML = `
-      <div class="eval-empty-card">
-        <strong>No evaluation ablation artifact found yet.</strong>
-        <span class="muted-xs">Run the offline ablation harness to populate Tool Acc, Entity Acc, Numeric Acc, Grounding Pass, Abstention F1, Voice OK, and P50 TTFA comparisons:</span>
-        <code>python -m nba_voice_agent.evals.runner</code>
-      </div>
-    `;
-    return;
-  }
-
-  el.evalsGeneratedAt.textContent = data.generated_at_utc
-    ? `Generated ${new Date(data.generated_at_utc).toLocaleString()}`
-    : `${data.variants.length} variants`;
-
-  const rowsHtml = data.variants
-    .map((v) => {
-      return `
-        <tr>
-          <td class="eval-variant-name" title="${escapeHtml(v.total_cases)} eval cases">
-            ${escapeHtml(v.variant_name)}
-            <div class="muted-xs">${escapeHtml(v.total_cases)} cases</div>
-          </td>
-          <td class="num ${scoreColorClass(v.tool_selection_accuracy)}">${escapeHtml(fmtPct(v.tool_selection_accuracy))}</td>
-          <td class="num ${scoreColorClass(v.entity_resolution_accuracy)}">${escapeHtml(fmtPct(v.entity_resolution_accuracy))}</td>
-          <td class="num ${scoreColorClass(v.numeric_grounding_accuracy)}">${escapeHtml(fmtPct(v.numeric_grounding_accuracy))}</td>
-          <td class="num ${scoreColorClass(v.grounding_pass_rate)}">${escapeHtml(fmtPct(v.grounding_pass_rate))}</td>
-          <td class="num ${scoreColorClass(v.abstention_f1)}">${escapeHtml(fmtPct(v.abstention_f1))}</td>
-          <td class="num ${scoreColorClass(v.voice_compliance_rate)}">${escapeHtml(fmtPct(v.voice_compliance_rate))}</td>
-          <td class="num">${escapeHtml(fmtMs(v.p50_ttfa_ms))}</td>
-        </tr>
-      `;
-    })
-    .join("");
-
-  const casesDetailsHtml = data.variants
-    .filter((v) => Array.isArray(v.cases) && v.cases.length)
-    .map((v) => {
-      const caseRows = v.cases
-        .map(
-          (c) => `
-          <tr>
-            <td class="mono">${escapeHtml(c.case_id)}</td>
-            <td>${escapeHtml(c.category)}</td>
-            <td class="num ${scoreColorClass(c.tool_accuracy)}">${escapeHtml(fmtPct(c.tool_accuracy))}</td>
-            <td class="num ${scoreColorClass(c.numeric_accuracy)}">${escapeHtml(fmtPct(c.numeric_accuracy))}</td>
-            <td><span class="pill ${c.grounding_passed ? "pill-emerald" : "pill-rose"}">${c.grounding_passed ? "PASS" : "FAIL"}</span></td>
-            <td class="num">${escapeHtml(fmtMs(c.ttfa_ms))}</td>
-          </tr>`,
-        )
-        .join("");
-
-      return `
-        <details class="eval-cases-accordion">
-          <summary>Inspect ${escapeHtml(v.cases.length)} cases · <span class="mono">${escapeHtml(v.variant_name)}</span></summary>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Case</th>
-                  <th>Category</th>
-                  <th class="num">Tool</th>
-                  <th class="num">Num</th>
-                  <th>Ground</th>
-                  <th class="num">TTFA</th>
-                </tr>
-              </thead>
-              <tbody>${caseRows}</tbody>
-            </table>
-          </div>
-        </details>
-      `;
-    })
-    .join("");
-
-  el.evalsContainer.innerHTML = `
-    <div class="table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Variant</th>
-            <th class="num">Tool Acc</th>
-            <th class="num">Entity Acc</th>
-            <th class="num">Numeric Acc</th>
-            <th class="num">Grounding Pass</th>
-            <th class="num">Abstention F1</th>
-            <th class="num">Voice OK</th>
-            <th class="num">P50 TTFA</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-    </div>
-    ${casesDetailsHtml}
-  `;
-}
-
-// ============================================================================
-// Header Actions: Health, Language, Favorite Teams, Sync ESPN Live
+// Health, Language, Sync ESPN, Connect AI Modal
 // ============================================================================
 
 async function loadHealth() {
@@ -1741,74 +1484,90 @@ async function loadHealth() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
 
-    state.latestDate = data.latest_date || null;
-    if (data.providers) {
-      state.providers = data.providers;
-      el.providersPill.textContent = `LLM: ${data.providers.llm || "—"} · STT: ${data.providers.stt || "—"} · TTS: ${data.providers.tts || "—"}`;
+    if (data.latest_date) {
+      state.latestDate = data.latest_date;
+      el.slateDateText.textContent = data.latest_date;
+      el.scoreboardDate.textContent = data.latest_date;
     }
-    el.slateDatePill.textContent = `Slate: ${data.latest_date || "—"}`;
+
+    if (data.providers) {
+      state.providers = {
+        llm: data.providers.llm || "mock",
+        model: data.providers.model || "mock-deterministic",
+        stt: data.providers.stt || "mock",
+        tts: data.providers.tts || "edge",
+      };
+      updateActiveModelPill();
+    }
 
     if (data.language === "es" || data.language === "en") {
       state.language = data.language;
-      syncLanguageUi();
     }
-    if (Array.isArray(data.favorite_teams) && data.favorite_teams.length) {
+    if (Array.isArray(data.favorite_teams)) {
       state.favoriteTeams = data.favorite_teams;
       el.favoritesInput.value = data.favorite_teams.join(", ");
     }
+    syncLanguageUi();
   } catch {
-    el.providersPill.textContent = "Backend unreachable";
+    el.activeModelText.textContent = "offline";
   }
 }
 
-function syncLanguageUi() {
-  el.langEsBtn.classList.toggle("active", state.language === "es");
-  el.langEnBtn.classList.toggle("active", state.language === "en");
-  el.chatInput.placeholder =
-    state.language === "es"
-      ? "Pregunta por los partidos de anoche, box scores, clutch o lesiones…"
-      : "Ask about last night's NBA slate, box scores, clutch plays, or injuries…";
-  renderQuickPrompts();
+function updateActiveModelPill() {
+  const llm = state.providers.llm || "mock";
+  const model = state.providers.model || "";
+  el.activeModelText.textContent = llm === "mock" ? "mock" : `${llm} · ${model}`;
 }
 
-function renderQuickPrompts() {
-  const prompts = QUICK_PROMPTS[state.language] || QUICK_PROMPTS.es;
-  el.promptChips.innerHTML = prompts
+function syncLanguageUi() {
+  document.documentElement.lang = state.language;
+  el.langEsBtn.classList.toggle("active", state.language === "es");
+  el.langEnBtn.classList.toggle("active", state.language === "en");
+
+  el.syncNbaLabel.textContent = t("syncBtn");
+  el.openConnectLabel.textContent = t("connectBtn");
+  el.openInspectorLabel.textContent = t("inspectorBtn");
+  el.scoreboardHeading.textContent = t("scoreboardHeading");
+  el.scoreboardHint.textContent = t("scoreboardHint");
+
+  setOrbState(state.orbState);
+  renderSubtitles();
+  renderTopicPills();
+}
+
+function renderTopicPills() {
+  const topics = VOICE_TOPICS[state.language] || VOICE_TOPICS.es;
+  el.topicPills.innerHTML = topics
     .map(
-      (q) =>
-        `<button type="button" class="prompt-chip" data-prompt="${escapeHtml(q)}">${escapeHtml(q)}</button>`,
+      (item) =>
+        `<button type="button" class="topic-pill" data-prompt="${escapeHtml(item.prompt)}">${escapeHtml(item.label)}</button>`,
     )
     .join("");
 }
 
-async function saveConfig({ favoriteTeams = state.favoriteTeams, language = state.language } = {}) {
+async function updateLanguage(nextLang) {
+  if (state.language === nextLang) return;
+  state.language = nextLang;
+  syncLanguageUi();
   try {
-    const res = await fetch("/api/config/favorites", {
+    await fetch("/api/config/favorites", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        favorite_teams: favoriteTeams,
-        language,
+        favorite_teams: state.favoriteTeams,
+        language: nextLang,
       }),
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    state.favoriteTeams = Array.isArray(data.favorite_teams) ? data.favorite_teams : favoriteTeams;
-    state.language = data.language === "en" ? "en" : "es";
-    el.favoritesInput.value = state.favoriteTeams.join(", ");
-    syncLanguageUi();
-    showToast(`Saved config: ${state.language.toUpperCase()} · ★ ${state.favoriteTeams.join(", ")}`, "success");
-    await loadBriefing({ refresh: false });
-  } catch (err) {
-    showToast(`Failed to save preferences: ${err.message}`, "error");
+  } catch {
+    // Non-blocking
   }
 }
 
-async function syncEspnLive() {
-  el.syncEspnBtn.disabled = true;
+async function syncNbaNow() {
+  el.syncNbaBtn.disabled = true;
   el.syncSpinner.classList.remove("hidden");
   el.syncIcon.classList.add("hidden");
-  el.syncBtnLabel.textContent = "Syncing…";
+  el.syncNbaLabel.textContent = t("syncing");
 
   try {
     const res = await fetch("/api/sync", {
@@ -1820,216 +1579,608 @@ async function syncEspnLive() {
     const data = await res.json();
     if (data.latest_date) {
       state.latestDate = data.latest_date;
-      el.slateDatePill.textContent = `Slate: ${data.latest_date}`;
+      el.slateDateText.textContent = data.latest_date;
+      el.scoreboardDate.textContent = data.latest_date;
     }
-    const countsText = data.counts
-      ? Object.entries(data.counts)
-          .map(([k, v]) => `${k}: ${v}`)
-          .join(", ")
-      : "synced";
-    showToast(`ESPN sync complete (${data.latest_date || "latest"}) — ${countsText}`, "success", 4500);
-    await loadBriefing({ refresh: true });
+    await Promise.allSettled([
+      loadSlate(),
+      fetch(`/api/briefing?language=${encodeURIComponent(state.language)}&with_audio=false&refresh=true`),
+    ]);
+    showToast(
+      state.language === "es"
+        ? `NBA sincronizada (${data.latest_date || "última jornada"})`
+        : `NBA synced (${data.latest_date || "latest slate"})`,
+      "success",
+    );
   } catch (err) {
-    showToast(`ESPN sync failed: ${err.message}`, "error");
+    showToast(
+      state.language === "es"
+        ? `Error al sincronizar NBA: ${err.message}`
+        : `NBA sync failed: ${err.message}`,
+      "error",
+    );
   } finally {
-    el.syncEspnBtn.disabled = false;
+    el.syncNbaBtn.disabled = false;
     el.syncSpinner.classList.add("hidden");
     el.syncIcon.classList.remove("hidden");
-    el.syncBtnLabel.textContent = "Sync ESPN Live";
+    el.syncNbaLabel.textContent = t("syncBtn");
+  }
+}
+
+// --- Connect AI Modal ---
+
+function openConnectModal() {
+  const initialProvider =
+    state.providers.llm && state.providers.llm !== "mock" ? state.providers.llm : "groq";
+  selectProviderInModal(initialProvider, true);
+  el.providerApiKey.value = "";
+  el.ttsSelect.value = state.providers.tts || "edge";
+  el.favoritesInput.value = state.favoriteTeams.join(", ");
+  el.connectModal.classList.remove("hidden");
+}
+
+function closeConnectModal() {
+  el.connectModal.classList.add("hidden");
+}
+
+function selectProviderInModal(provider, keepCurrentModel = false) {
+  state.selectedProviderInModal = provider;
+  const cards = el.providerGrid.querySelectorAll(".provider-card");
+  cards.forEach((c) => c.classList.toggle("selected", c.dataset.provider === provider));
+
+  const cfg = PROVIDER_DEFAULTS[provider] || PROVIDER_DEFAULTS.groq;
+  el.apiKeyGroup.classList.toggle("hidden", !cfg.needsKey);
+  el.ollamaGroup.classList.toggle("hidden", provider !== "ollama");
+
+  if (keepCurrentModel && state.providers.llm === provider && state.providers.model) {
+    el.providerModelInput.value = state.providers.model;
+  } else {
+    el.providerModelInput.value = cfg.model;
+  }
+}
+
+async function saveProviderAndFavorites(overrideProvider = null) {
+  const provider = overrideProvider || state.selectedProviderInModal;
+  const apiKey = el.providerApiKey.value.trim();
+  const model = el.providerModelInput.value.trim();
+  const ttsProvider = el.ttsSelect.value;
+  const ollamaUrl = el.ollamaUrlInput.value.trim();
+
+  const parsedFavs = el.favoritesInput.value
+    .split(/[\s,;]+/)
+    .map((x) => x.trim().toUpperCase())
+    .filter((x) => /^[A-Z]{2,4}$/.test(x));
+  const favs = parsedFavs.length ? Array.from(new Set(parsedFavs)) : state.favoriteTeams;
+
+  el.saveConnectBtn.disabled = true;
+
+  try {
+    const providerPayload = {
+      llm_provider: provider,
+      tts_provider: ttsProvider,
+      persist_env: true,
+    };
+    if (provider !== "mock" && model) providerPayload.model = model;
+    if (apiKey && (provider === "groq" || provider === "gemini" || provider === "openai")) {
+      providerPayload.api_key = apiKey;
+    }
+    if (provider === "ollama" && ollamaUrl) {
+      providerPayload.ollama_base_url = ollamaUrl;
+    }
+    if (provider !== "groq") {
+      // Default to instant browser voice input for non-Groq unless user uses Groq Whisper
+      providerPayload.stt_provider = "mock";
+    }
+
+    const [provRes, favRes] = await Promise.all([
+      fetch("/api/config/provider", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(providerPayload),
+      }),
+      fetch("/api/config/favorites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          favorite_teams: favs,
+          language: state.language,
+        }),
+      }),
+    ]);
+
+    if (!provRes.ok) {
+      const errData = await provRes.json().catch(() => ({}));
+      throw new Error(errData.detail || `HTTP ${provRes.status}`);
+    }
+
+    const provData = await provRes.json();
+    if (provData.providers) {
+      state.providers = provData.providers;
+      updateActiveModelPill();
+    }
+
+    if (favRes.ok) {
+      const favData = await favRes.json();
+      if (Array.isArray(favData.favorite_teams)) {
+        state.favoriteTeams = favData.favorite_teams;
+      }
+    }
+
+    closeConnectModal();
+    renderScoreboard();
+    showToast(
+      state.language === "es"
+        ? `Conectado a ${state.providers.llm} (${state.providers.model})`
+        : `Connected to ${state.providers.llm} (${state.providers.model})`,
+      "success",
+    );
+  } catch (err) {
+    showToast(
+      state.language === "es"
+        ? `No se pudo guardar la configuración: ${err.message}`
+        : `Could not update provider: ${err.message}`,
+      "error",
+    );
+  } finally {
+    el.saveConnectBtn.disabled = false;
   }
 }
 
 // ============================================================================
-// Inspector Tabs Switching
+// Slide-Over Inspector Drawer (Waterfall, Tools, Grounding, Economics, Evals)
 // ============================================================================
 
-function switchTab(tabName) {
-  el.tabButtons.forEach((btn) => {
+function openInspectorDrawer(tabName = null) {
+  el.inspectorBackdrop.classList.remove("hidden");
+  el.inspectorDrawer.classList.add("open");
+  el.inspectorDrawer.setAttribute("aria-hidden", "false");
+  if (tabName) switchDrawerTab(tabName);
+  loadTraces();
+  loadEvals();
+}
+
+function closeInspectorDrawer() {
+  el.inspectorBackdrop.classList.add("hidden");
+  el.inspectorDrawer.classList.remove("open");
+  el.inspectorDrawer.setAttribute("aria-hidden", "true");
+}
+
+function switchDrawerTab(tabName) {
+  el.drawerTabs.forEach((btn) => {
     const active = btn.dataset.tab === tabName;
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-selected", String(active));
   });
-  Object.entries(el.tabPanels).forEach(([name, panel]) => {
-    panel.classList.toggle("active", name === tabName);
+  Object.entries(el.drawerPanels).forEach(([key, panel]) => {
+    panel.classList.toggle("active", key === tabName);
   });
-
   if (tabName === "economics") loadTraces();
   if (tabName === "evals") loadEvals();
 }
 
+function inspectTrace(trace) {
+  if (!trace) return;
+  state.inspectedTrace = trace;
+  const tid = trace.turn_id ? `#${trace.turn_id.slice(0, 10)}` : "Último turno";
+  el.inspectorContext.textContent = `${tid} · ${trace.provider_llm || "—"} / ${trace.provider_stt || "—"} / ${trace.provider_tts || "—"}`;
+
+  renderWaterfall(trace.latency || {});
+  renderEntityInspector(trace.resolved_entities || {});
+  renderToolsInspector(trace.tool_calls || []);
+  renderGroundingInspector(trace.grounding || null);
+  highlightActiveTraceRow(trace.turn_id);
+}
+
+function renderWaterfall(lat) {
+  const vad = Number(lat.vad_ms) || 0;
+  const stt = Number(lat.stt_ms) || 0;
+  const entity = Number(lat.entity_resolve_ms) || 0;
+  const tools = Number(lat.tools_ms) || 0;
+  const llmTtft = Number(lat.llm_ttft_ms) || 0;
+  const ttsFirst = Number(lat.tts_first_chunk_ms) || 0;
+  const verifier = Number(lat.verifier_ms) || 0;
+  const ttfa = Number(lat.ttfa_ms) || 0;
+  const total = Number(lat.total_ms) || 0;
+
+  el.wfTtfaVal.textContent = fmtMs(ttfa);
+  el.wfTotalVal.textContent = fmtMs(total);
+  el.wfTtftToolsVal.textContent = `${fmtMs(llmTtft)} / ${fmtMs(tools)}`;
+
+  const stages = [
+    { label: "VAD", ms: vad, cls: "wf-c-vad" },
+    { label: "STT", ms: stt, cls: "wf-c-stt" },
+    { label: "Entity Resolve", ms: entity, cls: "wf-c-entity" },
+    { label: "Tools (SQL/RAG)", ms: tools, cls: "wf-c-tools" },
+    { label: "LLM TTFT", ms: llmTtft, cls: "wf-c-llm" },
+    { label: "TTS 1st Chunk", ms: ttsFirst, cls: "wf-c-tts" },
+    { label: "Verifier", ms: verifier, cls: "wf-c-verifier" },
+  ];
+
+  const sumStages = stages.reduce((acc, s) => acc + s.ms, 0);
+  const scaleMax = Math.max(total, ttfa, sumStages, 1);
+  el.wfScaleLabel.textContent = `Scale: ${fmtMs(scaleMax)}`;
+
+  const stackedSum = Math.max(sumStages, 1);
+  el.waterfallStacked.innerHTML = stages
+    .filter((s) => s.ms > 0)
+    .map(
+      (s) =>
+        `<div class="wf-seg ${s.cls}" style="width:${Math.max(1.5, (s.ms / stackedSum) * 100).toFixed(2)}%" title="${escapeHtml(s.label)}: ${escapeHtml(fmtMs(s.ms))}"></div>`,
+    )
+    .join("");
+
+  let cursor = 0;
+  el.waterfallRows.innerHTML = stages
+    .map((s) => {
+      const leftPct = Math.min(97, (cursor / scaleMax) * 100);
+      const widthPct = s.ms > 0 ? Math.max(1.8, Math.min(100 - leftPct, (s.ms / scaleMax) * 100)) : 0;
+      cursor += s.ms;
+      return `
+        <div class="wf-row">
+          <span class="wf-label">${escapeHtml(s.label)}</span>
+          <div class="wf-track">
+            ${s.ms > 0 ? `<div class="wf-bar ${s.cls}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%"></div>` : ""}
+          </div>
+          <span class="wf-ms">${escapeHtml(fmtMs(s.ms))}</span>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderEntityInspector(ent) {
+  const teams = Array.isArray(ent.teams) ? ent.teams : [];
+  const players = Array.isArray(ent.players) ? ent.players : [];
+  const usedCoref = Boolean(ent.used_coreference);
+
+  el.entityCorefBadge.textContent = usedCoref ? "Coreference" : "Direct";
+  el.entityCorefBadge.className = `tag-pill ${usedCoref ? "tag-teal" : ""}`;
+
+  if (!teams.length && !players.length && !ent.date_ref) {
+    el.entityInspector.innerHTML = '<div class="empty-msg">No specific NBA entities resolved.</div>';
+    return;
+  }
+
+  const teamChips = teams.length
+    ? teams.map((x) => `<span class="tag-pill mono">${escapeHtml(x)}</span>`).join("")
+    : '<span class="muted-xs">—</span>';
+  const playerChips = players.length
+    ? players.map((x) => `<span class="tag-pill tag-teal">${escapeHtml(x)}</span>`).join("")
+    : '<span class="muted-xs">—</span>';
+
+  el.entityInspector.innerHTML = `
+    <div class="kv-list">
+      <div class="kv-row"><span class="kv-key">Teams</span><div class="chip-wrap">${teamChips}</div></div>
+      <div class="kv-row"><span class="kv-key">Players</span><div class="chip-wrap">${playerChips}</div></div>
+      ${ent.date_ref ? `<div class="kv-row"><span class="kv-key">Date</span><span class="tag-pill mono">${escapeHtml(ent.date_ref)}</span></div>` : ""}
+    </div>
+  `;
+}
+
+function renderToolsInspector(toolCalls) {
+  const list = Array.isArray(toolCalls) ? toolCalls : [];
+  el.toolsCountBadge.textContent = `${list.length} call${list.length === 1 ? "" : "s"}`;
+
+  if (!list.length) {
+    el.toolsInspector.innerHTML = '<div class="empty-msg">No tool calls executed for this turn.</div>';
+    return;
+  }
+
+  el.toolsInspector.innerHTML = list
+    .map((tc) => {
+      const ok = tc.success !== false;
+      const argsJson = JSON.stringify(tc.arguments || {}, null, 2);
+      return `
+        <details class="tool-acc">
+          <summary>
+            <span class="mono">${escapeHtml(tc.tool_name)}</span>
+            <span class="chip-wrap">
+              <span class="tag-pill ${ok ? "tag-teal" : "tag-rose"}">${ok ? "OK" : "ERR"}</span>
+              <span class="muted-xs mono">${escapeHtml(tc.row_count ?? 0)}r · ${escapeHtml(fmtMs(tc.duration_ms))}</span>
+            </span>
+          </summary>
+          <pre class="json-pre">${escapeHtml(argsJson)}</pre>
+        </details>
+      `;
+    })
+    .join("");
+}
+
+function renderGroundingInspector(grounding) {
+  if (!grounding) {
+    el.groundingStatusPill.textContent = "—";
+    el.groundingStatusPill.className = "tag-pill";
+    el.groundingInspector.innerHTML = '<div class="empty-msg">No grounding data.</div>';
+    return;
+  }
+
+  const passed = Boolean(grounding.passed);
+  const checked = Array.isArray(grounding.checked_numbers) ? grounding.checked_numbers : [];
+  const unverified = Array.isArray(grounding.unverified_numbers) ? grounding.unverified_numbers : [];
+
+  el.groundingStatusPill.textContent = passed ? "PASS" : "REVIEW";
+  el.groundingStatusPill.className = `tag-pill ${passed ? "tag-teal" : "tag-rose"}`;
+
+  const checkedHtml = checked.length
+    ? checked.map((n) => `<span class="tag-pill tag-teal mono">${escapeHtml(n)}</span>`).join("")
+    : '<span class="muted-xs">0</span>';
+  const unverifiedHtml = unverified.length
+    ? unverified.map((n) => `<span class="tag-pill tag-rose mono">${escapeHtml(n)}</span>`).join("")
+    : '<span class="muted-xs">0</span>';
+
+  el.groundingInspector.innerHTML = `
+    <div class="grounding-box ${passed ? "pass" : "fail"}">
+      <strong>${passed ? "Numeric Grounding Verified" : "Unverified Numbers Flagged"}</strong>
+      <span class="mono">${escapeHtml(checked.length - unverified.length)}/${escapeHtml(checked.length)}</span>
+    </div>
+    <div class="kv-list" style="margin-top:8px">
+      <div class="kv-row"><span class="kv-key">Checked</span><div class="chip-wrap">${checkedHtml}</div></div>
+      <div class="kv-row"><span class="kv-key">Unverified</span><div class="chip-wrap">${unverifiedHtml}</div></div>
+    </div>
+  `;
+}
+
+async function loadTraces() {
+  try {
+    const res = await fetch("/api/traces?limit=25");
+    if (!res.ok) return;
+    const data = await res.json();
+    const traces = Array.isArray(data.traces) ? data.traces : [];
+    state.recentTraces = traces;
+    state.tracesSummary = data.summary || {};
+    renderTracesPanel(traces, state.tracesSummary);
+    if (!state.inspectedTrace && traces.length) {
+      inspectTrace(traces[traces.length - 1]);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function renderTracesPanel(traces, summary) {
+  const totalTurns = summary.total_turns ?? summary.trace_count ?? traces.length;
+  el.statTotalTurns.textContent = String(Math.round(Number(totalTurns) || 0));
+  el.statP50Ttfa.textContent = totalTurns ? fmtMs(summary.p50_ttfa_ms) : "—";
+  el.statP95Ttfa.textContent = totalTurns ? fmtMs(summary.p95_ttfa_ms) : "—";
+  el.statGroundingRate.textContent = totalTurns ? fmtPct(summary.grounding_pass_rate) : "—";
+
+  if (traces.length) {
+    const totalActual = traces.reduce((acc, tr) => acc + (Number(tr.economics?.actual_cost_usd) || 0), 0);
+    const avgOpenai =
+      traces.reduce((acc, tr) => acc + (Number(tr.economics?.projected_openai_1k_turns_usd) || 0), 0) /
+      traces.length;
+    const avgEleven =
+      traces.reduce((acc, tr) => acc + (Number(tr.economics?.projected_elevenlabs_1k_turns_usd) || 0), 0) /
+      traces.length;
+    const latest = traces[traces.length - 1];
+
+    el.econActualCost.textContent = fmtUsd(totalActual, totalActual === 0 ? 2 : 4);
+    el.econActualMeta.textContent = `${latest.economics?.prompt_tokens ?? 0}p / ${latest.economics?.completion_tokens ?? 0}c tok · ${latest.economics?.tts_characters ?? 0} chars`;
+    el.econProjectedTotal.textContent = fmtUsd(avgOpenai + avgEleven, 2);
+    el.econProjectedBreakdown.textContent = `OpenAI: ${fmtUsd(avgOpenai, 2)} · 11Labs: ${fmtUsd(avgEleven, 2)}`;
+  }
+
+  if (!traces.length) {
+    el.tracesTbody.innerHTML = '<tr><td colspan="4" class="empty-cell">Sin trazas registradas.</td></tr>';
+    return;
+  }
+
+  const ordered = [...traces].reverse();
+  const activeId = state.inspectedTrace?.turn_id || null;
+
+  el.tracesTbody.innerHTML = ordered
+    .map((tr) => {
+      const passed = tr.grounding?.passed !== false;
+      const toolCount = Array.isArray(tr.tool_calls) ? tr.tool_calls.length : 0;
+      const isSelected = activeId && tr.turn_id === activeId;
+      return `
+        <tr class="clickable-row ${isSelected ? "active-row" : ""}" data-trace-id="${escapeHtml(tr.turn_id)}">
+          <td class="query-cell" title="${escapeHtml(tr.user_text)}">${escapeHtml(tr.user_text)}</td>
+          <td class="num">${toolCount}</td>
+          <td class="num">${escapeHtml(fmtMs(tr.latency?.ttfa_ms))}</td>
+          <td><span class="tag-pill ${passed ? "tag-teal" : "tag-rose"}">${passed ? "PASS" : "WARN"}</span></td>
+        </tr>
+      `;
+    })
+    .join("");
+}
+
+function highlightActiveTraceRow(turnId) {
+  el.tracesTbody.querySelectorAll("tr[data-trace-id]").forEach((row) => {
+    row.classList.toggle("active-row", row.getAttribute("data-trace-id") === turnId);
+  });
+}
+
+async function loadEvals() {
+  try {
+    const res = await fetch("/api/evals/latest");
+    if (!res.ok) return;
+    const data = await res.json();
+    state.evalsData = data;
+    renderEvals(data);
+  } catch (err) {
+    el.evalsContainer.innerHTML = `<div class="empty-msg">${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function scoreCls(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return "";
+  const ratio = n <= 1.0001 ? n : n / 100;
+  if (ratio >= 0.85) return "score-good";
+  if (ratio >= 0.65) return "score-mid";
+  return "score-low";
+}
+
+function renderEvals(data) {
+  if (!data || !data.available || !Array.isArray(data.variants) || !data.variants.length) {
+    el.evalsGeneratedAt.textContent = "Not run yet";
+    el.evalsContainer.innerHTML = `
+      <div class="insp-block">
+        <strong>Sin artefacto de evaluación todavía</strong>
+        <span class="muted-xs">Ejecuta <code>python -m nba_voice_agent.evals.runner</code> para poblar las ablaciones.</span>
+      </div>
+    `;
+    return;
+  }
+
+  el.evalsGeneratedAt.textContent = data.generated_at_utc
+    ? new Date(data.generated_at_utc).toLocaleString()
+    : `${data.variants.length} variants`;
+
+  const rows = data.variants
+    .map(
+      (v) => `
+      <tr>
+        <td class="mono">${escapeHtml(v.variant_name)}</td>
+        <td class="num ${scoreCls(v.tool_selection_accuracy)}">${escapeHtml(fmtPct(v.tool_selection_accuracy))}</td>
+        <td class="num ${scoreCls(v.numeric_grounding_accuracy)}">${escapeHtml(fmtPct(v.numeric_grounding_accuracy))}</td>
+        <td class="num ${scoreCls(v.grounding_pass_rate)}">${escapeHtml(fmtPct(v.grounding_pass_rate))}</td>
+        <td class="num ${scoreCls(v.abstention_f1)}">${escapeHtml(fmtPct(v.abstention_f1))}</td>
+        <td class="num">${escapeHtml(fmtMs(v.p50_ttfa_ms))}</td>
+      </tr>
+    `,
+    )
+    .join("");
+
+  el.evalsContainer.innerHTML = `
+    <div class="insp-block">
+      <div class="table-scroll">
+        <table class="clean-table">
+          <thead>
+            <tr>
+              <th>Variant</th>
+              <th class="num">Tool</th>
+              <th class="num">Num</th>
+              <th class="num">Ground</th>
+              <th class="num">Abst F1</th>
+              <th class="num">P50 TTFA</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
 // ============================================================================
-// Event Listeners Binding
+// Event Bindings
 // ============================================================================
 
 function bindEvents() {
-  // Language toggle
-  el.langEsBtn.addEventListener("click", () => {
-    if (state.language === "es") return;
-    state.language = "es";
-    syncLanguageUi();
-    saveConfig({ language: "es" });
-  });
+  // Language switch
+  el.langEsBtn.addEventListener("click", () => updateLanguage("es"));
+  el.langEnBtn.addEventListener("click", () => updateLanguage("en"));
 
-  el.langEnBtn.addEventListener("click", () => {
-    if (state.language === "en") return;
-    state.language = "en";
-    syncLanguageUi();
-    saveConfig({ language: "en" });
-  });
+  // Sync NBA
+  el.syncNbaBtn.addEventListener("click", syncNbaNow);
 
-  // Favorite teams form
-  el.favoritesForm.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const parsed = el.favoritesInput.value
-      .split(/[\s,;]+/)
-      .map((t) => t.trim().toUpperCase())
-      .filter((t) => /^[A-Z]{2,4}$/.test(t));
-    if (!parsed.length) {
-      showToast("Enter 3-letter NBA team codes (e.g. BOS, LAL, DEN).", "error");
-      return;
-    }
-    saveConfig({ favoriteTeams: Array.from(new Set(parsed)) });
-  });
-
-  // Sync ESPN
-  el.syncEspnBtn.addEventListener("click", syncEspnLive);
-
-  // Briefing buttons
-  el.playBriefingBtn.addEventListener("click", playBriefingAudio);
-  el.refreshBriefingBtn.addEventListener("click", () => loadBriefing({ refresh: true }));
+  // Voice Orb & Primary Actions
+  el.briefingBtn.addEventListener("click", handleBriefingToggle);
+  el.callBtn.addEventListener("click", handleCallButtonClick);
+  el.voiceOrb.addEventListener("click", handleCallButtonClick);
+  el.endCallBtn.addEventListener("click", stopCallMode);
 
   // Seek briefing progress bar
   el.briefingProgressTrack.addEventListener("click", (e) => {
-    if (!state.briefingAudio || !Number.isFinite(state.briefingAudio.duration)) return;
+    if (!state.briefingPlaying || !Number.isFinite(state.player.duration)) return;
     const rect = el.briefingProgressTrack.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    state.briefingAudio.currentTime = ratio * state.briefingAudio.duration;
+    state.player.currentTime = ratio * state.player.duration;
   });
 
-  // Click a storyline card -> ask about that game
-  el.storylinesList.addEventListener("click", (e) => {
-    const card = e.target.closest(".storyline-item");
+  // Verification pill -> opens Inspector on Latency tab
+  el.verificationPill.addEventListener("click", () => openInspectorDrawer("waterfall"));
+
+  // 4 Voice-Topic Pills -> speak answer directly
+  el.topicPills.addEventListener("click", (e) => {
+    const btn = e.target.closest(".topic-pill");
+    if (!btn) return;
+    const prompt = btn.getAttribute("data-prompt");
+    if (prompt) {
+      unlockAudioPlayback();
+      sendSpokenTextTurn(prompt);
+    }
+  });
+
+  // Scoreboard Game Card -> ask voice agent aloud about that exact game
+  el.scoreboardGrid.addEventListener("click", (e) => {
+    const card = e.target.closest(".game-card");
     if (!card) return;
-    const matchup = card.getAttribute("data-matchup");
-    if (!matchup) return;
+    const away = card.getAttribute("data-away") || "";
+    const home = card.getAttribute("data-home") || "";
+    const matchup = card.getAttribute("data-matchup") || `${away} vs ${home}`;
+    unlockAudioPlayback();
     const q =
       state.language === "es"
-        ? `Cuéntame más sobre el partido ${matchup} y los cuatro factores clave.`
-        : `Tell me more about ${matchup} and the key four factors.`;
-    submitTextTurn(q);
+        ? `Cuéntame cómo fue el partido ${matchup} entre ${away} y ${home}, y quién destacó.`
+        : `Tell me about the ${matchup} game between ${away} and ${home}, and who stood out.`;
+    sendSpokenTextTurn(q);
   });
 
-  // TTS toggle
-  el.ttsToggle.addEventListener("change", () => {
-    state.withAudio = el.ttsToggle.checked;
-    if (!state.withAudio) {
-      stopQueuedAudioOnly();
-    }
+  // Connect AI Modal
+  el.openConnectBtn.addEventListener("click", openConnectModal);
+  el.modelPillBtn.addEventListener("click", openConnectModal);
+  el.closeConnectBtn.addEventListener("click", closeConnectModal);
+  el.cancelConnectBtn.addEventListener("click", closeConnectModal);
+  el.connectModal.addEventListener("click", (e) => {
+    if (e.target === el.connectModal) closeConnectModal();
   });
 
-  // Clear / New session
-  el.clearChatBtn.addEventListener("click", () => {
-    triggerBargeIn(false);
-    stopBriefingAudio();
-    state.sessionId = generateSessionId();
-    state.messages = [];
-    state.activeAssistantMsg = null;
-    state.activeUserVoiceMsg = null;
-    state.isStreamingTurn = false;
-    setPipelineStage("idle", "New session");
-    renderChatTimeline();
-    connectWebSocket();
-    showToast(`Started new session (${state.sessionId})`, "info", 2400);
+  el.providerGrid.addEventListener("click", (e) => {
+    const card = e.target.closest(".provider-card");
+    if (!card) return;
+    selectProviderInModal(card.dataset.provider, false);
   });
 
-  // Quick-ask prompt chips
-  el.promptChips.addEventListener("click", (e) => {
-    const chip = e.target.closest(".prompt-chip");
+  el.ollamaPresets.addEventListener("click", (e) => {
+    const chip = e.target.closest(".preset-chip");
     if (!chip) return;
-    const prompt = chip.getAttribute("data-prompt");
-    if (prompt) submitTextTurn(prompt);
+    el.providerModelInput.value = chip.dataset.model || "qwen3.5:4b";
   });
 
-  // Text form submit
-  el.chatForm.addEventListener("submit", (e) => {
+  el.connectForm.addEventListener("submit", (e) => {
     e.preventDefault();
-    const text = el.chatInput.value;
-    if (!text.trim()) return;
-    el.chatInput.value = "";
-    submitTextTurn(text);
+    saveProviderAndFavorites();
   });
 
-  // Chat timeline click -> Inspect Trace button
-  el.chatTimeline.addEventListener("click", (e) => {
-    const btn = e.target.closest(".inspect-link-btn");
-    if (!btn) return;
-    const msgId = btn.getAttribute("data-inspect-msg");
-    const msg = state.messages.find((m) => m.id === msgId);
-    if (msg?.trace) {
-      inspectTrace(msg.trace);
-      switchTab("waterfall");
-    }
+  el.useMockBtn.addEventListener("click", () => saveProviderAndFavorites("mock"));
+
+  // Inspector Slide-Over Drawer
+  el.openInspectorBtn.addEventListener("click", () => openInspectorDrawer());
+  el.closeInspectorBtn.addEventListener("click", closeInspectorDrawer);
+  el.inspectorBackdrop.addEventListener("click", closeInspectorDrawer);
+
+  el.drawerTabs.forEach((btn) => {
+    btn.addEventListener("click", () => switchDrawerTab(btn.dataset.tab));
   });
 
-  // Hold-to-Talk / Click-to-Toggle Mic Button
-  el.micBtn.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 && e.pointerType === "mouse") return;
-    e.preventDefault();
-    if (state.isRecording) {
-      stopRecording();
-      return;
-    }
-    state.micPointerDownAt = Date.now();
-    state.micHoldMode = true;
-    startRecording();
-  });
-
-  const handlePointerRelease = () => {
-    if (!state.micHoldMode) return;
-    state.micHoldMode = false;
-    const heldMs = Date.now() - state.micPointerDownAt;
-    // If held longer than 350ms, treat as push-to-talk and stop on release;
-    // otherwise keep recording so a quick click works as click-to-toggle!
-    if (heldMs >= 350 && state.isRecording) {
-      stopRecording();
-    }
-  };
-
-  window.addEventListener("pointerup", handlePointerRelease);
-  window.addEventListener("pointercancel", handlePointerRelease);
-
-  // Barge-In (Interrupt) button
-  el.bargeInBtn.addEventListener("click", () => {
-    triggerBargeIn(true);
-  });
-
-  // Keyboard shortcut: Escape triggers barge-in when speaking
-  window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !el.bargeInBtn.disabled) {
-      triggerBargeIn(true);
-    }
-  });
-
-  // Inspector Tabs
-  el.tabButtons.forEach((btn) => {
-    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
-  });
-
-  // Tab 2: Refresh & Clickable Trace Rows
   el.refreshTracesBtn.addEventListener("click", loadTraces);
+  el.refreshEvalsBtn.addEventListener("click", loadEvals);
+
   el.tracesTbody.addEventListener("click", (e) => {
     const row = e.target.closest("tr[data-trace-id]");
     if (!row) return;
     const id = row.getAttribute("data-trace-id");
-    const found = state.recentTraces.find((t) => t.turn_id === id);
+    const found = state.recentTraces.find((tr) => tr.turn_id === id);
     if (found) {
       inspectTrace(found);
-      switchTab("waterfall");
+      switchDrawerTab("waterfall");
     }
   });
 
-  // Tab 3: Refresh Evals
-  el.refreshEvalsBtn.addEventListener("click", loadEvals);
+  // Escape key: close modal/drawer or barge-in if speaking
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!el.connectModal.classList.contains("hidden")) {
+      closeConnectModal();
+    } else if (el.inspectorDrawer.classList.contains("open")) {
+      closeInspectorDrawer();
+    } else if (state.isAudioPlaying || state.briefingPlaying) {
+      triggerBargeIn({ notifyServer: true, resumeListening: false });
+    }
+  });
 }
 
 // ============================================================================
@@ -2039,17 +2190,9 @@ function bindEvents() {
 async function init() {
   bindEvents();
   syncLanguageUi();
-  updateBargeInButtonState();
-
   await loadHealth();
   connectWebSocket();
-
-  // Load briefing, traces, and evals in parallel
-  await Promise.allSettled([
-    loadBriefing({ refresh: false }),
-    loadTraces(),
-    loadEvals(),
-  ]);
+  await Promise.allSettled([loadSlate(), loadTraces(), loadEvals()]);
 }
 
 init();

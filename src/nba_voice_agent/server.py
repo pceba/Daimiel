@@ -32,6 +32,9 @@ from nba_voice_agent.config import PROJECT_ROOT, Settings, get_settings
 from nba_voice_agent.entities import NBAEntityResolver
 from nba_voice_agent.ingest.snapshot_builder import build_eval_snapshot
 from nba_voice_agent.ingest.sync_nba import sync_nba_data
+from nba_voice_agent.providers.llm import create_llm_provider
+from nba_voice_agent.providers.stt import create_stt_provider
+from nba_voice_agent.providers.tts import create_tts_provider
 from nba_voice_agent.retrieval import HybridRetriever
 from nba_voice_agent.schemas import TurnResponse
 from nba_voice_agent.telemetry import TelemetryStore, summarize_latencies
@@ -73,6 +76,16 @@ class FavoritesConfigRequest(BaseModel):
     language: Literal["es", "en"] | None = None
 
 
+class ProviderConfigRequest(BaseModel):
+    llm_provider: Literal["mock", "groq", "gemini", "ollama", "openai"]
+    api_key: str | None = None
+    model: str | None = None
+    stt_provider: Literal["mock", "groq", "faster_whisper"] | None = None
+    tts_provider: Literal["mock", "edge", "local"] | None = None
+    ollama_base_url: str | None = None
+    persist_env: bool = True
+
+
 # ---------------------------------------------------------------------------
 # Internal Helpers
 # ---------------------------------------------------------------------------
@@ -109,9 +122,58 @@ def _audio_mime_for_path(audio_path: Path) -> str:
     return "audio/mpeg"
 
 
+def _active_model_name(st: Settings) -> str:
+    if st.llm_provider == "groq":
+        return st.groq_model
+    if st.llm_provider == "gemini":
+        return st.gemini_model
+    if st.llm_provider == "ollama":
+        return st.ollama_model
+    if st.llm_provider == "openai":
+        return st.openai_model
+    return "mock-deterministic"
+
+
+def _persist_env_updates(updates: dict[str, str]) -> None:
+    """Safely upsert key=value pairs into project .env (gitignored)."""
+    env_path = PROJECT_ROOT / ".env"
+    existing_lines: list[str] = []
+    if env_path.is_file():
+        existing_lines = env_path.read_text(encoding="utf-8").splitlines()
+
+    seen: set[str] = set()
+    new_lines: list[str] = []
+    for line in existing_lines:
+        stripped = line.strip()
+        if stripped and not stripped.startswith("#") and "=" in stripped:
+            k = stripped.split("=", 1)[0].strip()
+            if k in updates:
+                new_lines.append(f"{k}={updates[k]}")
+                seen.add(k)
+                continue
+        new_lines.append(line)
+
+    for k, v in updates.items():
+        if k not in seen:
+            new_lines.append(f"{k}={v}")
+
+    env_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+
+
 def _bootstrap_if_missing(settings: Settings) -> None:
-    """Automatically build the deterministic eval snapshot if settings.db_path does not exist."""
+    """Sync live ESPN NBA data for nba_live.duckdb, or build deterministic eval snapshot."""
     if not settings.db_path.exists():
+        if settings.db_path.name == "nba_live.duckdb":
+            try:
+                logger.info("Bootstrapping live ESPN NBA data at %s", settings.db_path)
+                sync_nba_data(
+                    db_path=settings.db_path,
+                    corpus_path=settings.corpus_path,
+                    days_back=4,
+                )
+                return
+            except Exception as exc:
+                logger.warning("Live ESPN bootstrap failed (%s); falling back to snapshot.", exc)
         logger.info("Bootstrapping NBA eval snapshot at %s", settings.db_path)
         build_eval_snapshot(db_path=settings.db_path, corpus_path=settings.corpus_path)
 
@@ -220,11 +282,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "latest_date": wh.get_latest_game_date(),
             "providers": {
                 "llm": st.llm_provider,
+                "model": _active_model_name(st),
                 "stt": st.stt_provider,
                 "tts": st.tts_provider,
             },
             "favorite_teams": list(st.favorite_teams),
             "language": st.language,
+        }
+
+    @fastapi_app.get("/api/slate")
+    async def get_slate(date: str | None = Query(default=None)) -> dict[str, Any]:
+        st: Settings = fastapi_app.state.settings
+        wh: NBAWarehouse = fastapi_app.state.warehouse
+        target_date = date.strip() if date and date.strip() else wh.get_latest_game_date()
+        games = wh.get_nightly_slate(target_date)
+        storylines = wh.rank_storylines(
+            game_date=target_date,
+            favorite_teams=list(st.favorite_teams),
+            top_k=8,
+        )
+        return {
+            "date": target_date,
+            "games": [g.model_dump() for g in games],
+            "storylines": [s.model_dump() for s in storylines],
         }
 
     @fastapi_app.get("/api/briefing")
@@ -329,6 +409,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         db_path=st.db_path,
                         corpus_path=st.corpus_path,
                         dates=dates,
+                        days_back=4,
                     )
             except Exception as exc:
                 raise HTTPException(
@@ -401,6 +482,76 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "favorite_teams": list(st.favorite_teams),
             "language": st.language,
+        }
+
+    @fastapi_app.post("/api/config/provider")
+    async def update_provider(req: ProviderConfigRequest) -> dict[str, Any]:
+        st: Settings = fastapi_app.state.settings
+        env_updates: dict[str, str] = {"NBA_AGENT_LLM_PROVIDER": req.llm_provider}
+
+        st.llm_provider = req.llm_provider
+        key = (req.api_key or "").strip()
+        model = (req.model or "").strip()
+
+        if req.llm_provider == "groq":
+            if key:
+                st.groq_api_key = key
+                env_updates["GROQ_API_KEY"] = key
+            if model:
+                st.groq_model = model
+                env_updates["NBA_AGENT_GROQ_MODEL"] = model
+            if req.stt_provider is None and st.groq_api_key:
+                st.stt_provider = "groq"
+                env_updates["NBA_AGENT_STT_PROVIDER"] = "groq"
+        elif req.llm_provider == "gemini":
+            if key:
+                st.gemini_api_key = key
+                env_updates["GEMINI_API_KEY"] = key
+            if model:
+                st.gemini_model = model
+                env_updates["NBA_AGENT_GEMINI_MODEL"] = model
+        elif req.llm_provider == "openai":
+            if key:
+                st.openai_api_key = key
+                env_updates["OPENAI_API_KEY"] = key
+            if model:
+                st.openai_model = model
+                env_updates["NBA_AGENT_OPENAI_MODEL"] = model
+        elif req.llm_provider == "ollama":
+            if req.ollama_base_url and req.ollama_base_url.strip():
+                st.ollama_base_url = req.ollama_base_url.strip()
+                env_updates["NBA_AGENT_OLLAMA_BASE_URL"] = st.ollama_base_url
+            if model:
+                st.ollama_model = model
+                env_updates["NBA_AGENT_OLLAMA_MODEL"] = model
+
+        if req.stt_provider is not None:
+            st.stt_provider = req.stt_provider
+            env_updates["NBA_AGENT_STT_PROVIDER"] = req.stt_provider
+        if req.tts_provider is not None:
+            st.tts_provider = req.tts_provider
+            env_updates["NBA_AGENT_TTS_PROVIDER"] = req.tts_provider
+
+        ag: NBAVoiceAgent = fastapi_app.state.agent
+        ag.llm_provider = create_llm_provider(st)
+        ag.stt_provider = create_stt_provider(st)
+        ag.tts_provider = create_tts_provider(st)
+
+        svc: MorningBriefingService = fastapi_app.state.briefing_service
+        svc.tts_provider = ag.tts_provider
+
+        if req.persist_env:
+            with suppress(Exception):
+                _persist_env_updates(env_updates)
+
+        return {
+            "status": "ok",
+            "providers": {
+                "llm": st.llm_provider,
+                "model": _active_model_name(st),
+                "stt": st.stt_provider,
+                "tts": st.tts_provider,
+            },
         }
 
     # -----------------------------------------------------------------------

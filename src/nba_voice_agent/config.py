@@ -28,7 +28,7 @@ class Settings(BaseSettings):
         default="mock", alias="NBA_AGENT_STT_PROVIDER"
     )
     tts_provider: Literal["mock", "edge", "local"] = Field(
-        default="mock", alias="NBA_AGENT_TTS_PROVIDER"
+        default="edge", alias="NBA_AGENT_TTS_PROVIDER"
     )
 
     # Language and personalization
@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     ollama_base_url: str = Field(
         default="http://localhost:11434/v1", alias="NBA_AGENT_OLLAMA_BASE_URL"
     )
-    ollama_model: str = Field(default="qwen2.5:7b", alias="NBA_AGENT_OLLAMA_MODEL")
+    ollama_model: str = Field(default="qwen3.5:4b", alias="NBA_AGENT_OLLAMA_MODEL")
 
     openai_api_key: str = Field(default="", alias="OPENAI_API_KEY")
     openai_base_url: str = Field(
@@ -73,11 +73,11 @@ class Settings(BaseSettings):
 
     # Storage paths (relative to project root unless absolute)
     db_path: Path = Field(
-        default=PROJECT_ROOT / "data" / "eval_snapshot.duckdb",
+        default=PROJECT_ROOT / "data" / "nba_live.duckdb",
         alias="NBA_AGENT_DB_PATH",
     )
     corpus_path: Path = Field(
-        default=PROJECT_ROOT / "data" / "eval_corpus.jsonl",
+        default=PROJECT_ROOT / "data" / "nba_corpus.jsonl",
         alias="NBA_AGENT_CORPUS_PATH",
     )
     trace_path: Path = Field(

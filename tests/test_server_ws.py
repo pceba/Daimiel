@@ -65,7 +65,10 @@ def test_health_and_static_frontend(client: TestClient) -> None:
     data = resp.json()
     assert data["status"] == "ok"
     assert data["latest_date"] == FLAGSHIP_DATE
-    assert data["providers"] == {"llm": "mock", "stt": "mock", "tts": "mock"}
+    assert data["providers"]["llm"] == "mock"
+    assert data["providers"]["stt"] == "mock"
+    assert data["providers"]["tts"] == "mock"
+    assert "model" in data["providers"]
     assert data["favorite_teams"] == ["BOS", "LAL", "DEN"]
     assert data["language"] == "es"
 
@@ -80,6 +83,30 @@ def test_health_and_static_frontend(client: TestClient) -> None:
     js_resp = client.get("/app.js")
     assert js_resp.status_code == 200
     assert "/ws/voice/" in js_resp.text
+
+
+def test_slate_and_provider_config_endpoints(client: TestClient) -> None:
+    slate_resp = client.get("/api/slate")
+    assert slate_resp.status_code == 200
+    slate = slate_resp.json()
+    assert slate["date"] == FLAGSHIP_DATE
+    assert len(slate["games"]) >= 5
+    assert len(slate["storylines"]) >= 5
+
+    prov_resp = client.post(
+        "/api/config/provider",
+        json={
+            "llm_provider": "ollama",
+            "model": "qwen3.5:4b",
+            "tts_provider": "mock",
+            "persist_env": False,
+        },
+    )
+    assert prov_resp.status_code == 200
+    pdata = prov_resp.json()
+    assert pdata["status"] == "ok"
+    assert pdata["providers"]["llm"] == "ollama"
+    assert pdata["providers"]["model"] == "qwen3.5:4b"
 
 
 def test_briefing_fresh_and_cached_hit(client: TestClient) -> None:

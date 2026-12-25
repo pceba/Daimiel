@@ -545,6 +545,8 @@ class OpenAICompatLLMProvider:
             "stream": True,
         }
 
+        in_think_block = False
+        think_buffer = ""
         async with httpx.AsyncClient(timeout=self.timeout_s) as client:
             async with client.stream(
                 "POST",
@@ -572,8 +574,37 @@ class OpenAICompatLLMProvider:
                         continue
                     delta = choices[0].get("delta") or {}
                     text_delta = delta.get("content")
-                    if text_delta:
-                        yield str(text_delta)
+                    if not text_delta:
+                        continue
+                    # Strip <think>...</think> blocks emitted by reasoning models (e.g. qwen3.5)
+                    think_buffer += str(text_delta)
+                    while True:
+                        if in_think_block:
+                            end_idx = think_buffer.find("</think>")
+                            if end_idx == -1:
+                                think_buffer = think_buffer[-12:]
+                                break
+                            think_buffer = think_buffer[end_idx + len("</think>") :]
+                            in_think_block = False
+                            continue
+                        start_idx = think_buffer.find("<think>")
+                        if start_idx != -1:
+                            before = think_buffer[:start_idx]
+                            if before:
+                                yield before
+                            think_buffer = think_buffer[start_idx + len("<think>") :]
+                            in_think_block = True
+                            continue
+                        # Hold back potential partial "<think>" prefix at end of chunk
+                        safe_len = max(0, len(think_buffer) - 7)
+                        if safe_len > 0:
+                            yield think_buffer[:safe_len]
+                            think_buffer = think_buffer[safe_len:]
+                        break
+        if not in_think_block and think_buffer:
+            cleaned = think_buffer.replace("<think>", "").replace("</think>", "")
+            if cleaned:
+                yield cleaned
 
 
 class MockLLMProvider:

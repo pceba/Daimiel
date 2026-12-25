@@ -58,9 +58,29 @@ def _format_top_performer(top_perf: str, language: Literal["es", "en"]) -> str:
     return f"{name} with {pts} points, {reb} rebounds, and {ast} assists"
 
 
-def _first_clean_sentence(text: str, max_words: int = 24) -> str:
-    """Extract the first crisp sentence from a RAG snippet, bounded in word count."""
-    sents = split_into_sentences(text)
+def _first_clean_sentence(text: str, max_words: int = 24, language: Literal["es", "en"] = "es") -> str:
+    """Extract the first crisp spoken sentence from a RAG snippet, bounded in word count."""
+    cleaned = text.strip()
+    if ";" in cleaned and "(" in cleaned:
+        # Format structured ESPN injury lists cleanly for natural TTS speech
+        items = [part.strip() for part in cleaned.split(";") if part.strip()][:2]
+        spoken_items: list[str] = []
+        for item in items:
+            m = re.match(r"^(.+?)\s*\(([^)]+)\)\s*:\s*(.+)$", item)
+            if m:
+                player, status, reason = m.group(1).strip(), m.group(2).strip(), m.group(3).strip()
+                if language == "es":
+                    status_es = "es baja" if status.lower() == "out" else f"está {status.lower()}"
+                    spoken_items.append(f"{player} {status_es} por {reason.lower()}")
+                else:
+                    spoken_items.append(f"{player} is {status.lower()} with {reason.lower()}")
+            else:
+                spoken_items.append(item)
+        if spoken_items:
+            joiner = " y " if language == "es" else " and "
+            return joiner.join(spoken_items) + "."
+
+    sents = split_into_sentences(cleaned)
     if not sents:
         return ""
     first = sents[0].strip()
@@ -89,12 +109,15 @@ class MorningBriefingService:
 
     @staticmethod
     def _cache_key(
-        game_date: str, language: Literal["es", "en"], favorite_teams: list[str]
+        game_date: str,
+        language: Literal["es", "en"],
+        favorite_teams: list[str],
+        tts_provider: str = "edge",
     ) -> str:
         norm_favs = sorted({t.upper() for t in favorite_teams if t})
         fav_payload = ",".join(norm_favs) if norm_favs else "none"
         fav_hash = hashlib.sha256(fav_payload.encode("utf-8")).hexdigest()[:8]
-        return f"{game_date}_{language}_{fav_hash}"
+        return f"{game_date}_{language}_{fav_hash}_{tts_provider}"
 
     def _build_script(
         self,
@@ -138,13 +161,13 @@ class MorningBriefingService:
                 parts.append(
                     f"Buenos días, tu resumen NBA. "
                     f"En el partido destacado, {winner} venció a {loser} "
-                    f"{w_sc} a {l_sc}{ot_txt}, liderados por {perf_txt}."
+                    f"{w_sc} a {l_sc}{ot_txt}, con partidazo de {perf_txt}."
                 )
             else:
                 parts.append(
                     f"Good morning, your NBA briefing. "
                     f"In the top game, {winner} beat {loser} "
-                    f"{w_sc} to {l_sc}{ot_txt}, led by {perf_txt}."
+                    f"{w_sc} to {l_sc}{ot_txt}, highlighted by {perf_txt}."
                 )
         else:
             lead_score = _format_storyline_score(lead, language)
@@ -206,7 +229,7 @@ class MorningBriefingService:
         if injury_hits:
             top_hit = injury_hits[0]
             snippet = str(top_hit.get("snippet") or "").strip()
-            note = _first_clean_sentence(snippet, max_words=22)
+            note = _first_clean_sentence(snippet, max_words=22, language=language)
             if note:
                 if language == "es":
                     parts.append(f"Parte médico: {note}")
@@ -255,7 +278,9 @@ class MorningBriefingService:
             if (code := normalize_team_code(t)) is not None
         ]
 
-        cache_key = self._cache_key(target_date, language, favs)
+        cache_key = self._cache_key(
+            target_date, language, favs, tts_provider=self.settings.tts_provider
+        )
         cache_dir = self.settings.briefing_cache_dir
         json_path = cache_dir / f"{cache_key}.json"
 

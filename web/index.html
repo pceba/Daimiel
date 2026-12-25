@@ -3,440 +3,477 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NBA Morning Voice Agent — Broadcast &amp; Telemetry Studio</title>
+  <title>NBA Morning Voice Agent</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- ==================== TOP HEADER BAR ==================== -->
+    <!-- ==================== MINIMALIST TOP NAVIGATION BAR ==================== -->
     <header class="topbar" role="banner">
       <div class="topbar-left">
         <div class="brand">
-          <div class="brand-logo" aria-hidden="true">
-            <svg viewBox="0 0 32 32" width="24" height="24" fill="none">
-              <circle cx="16" cy="16" r="13" stroke="currentColor" stroke-width="2.2" />
-              <path d="M3.5 16h25M16 3v26" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-              <path d="M8 6.8c3.6 3.1 5.2 6.2 5.2 9.2s-1.6 6.1-5.2 9.2M24 6.8c-3.6 3.1-5.2 6.2-5.2 9.2s1.6 6.1 5.2 9.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+              <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8" opacity="0.35" />
+              <path d="M6.5 12h1.8m1.9-3.6v7.2m3.6-5.2v3.2m3.7-1.6h.1" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
             </svg>
           </div>
-          <div class="brand-text">
-            <div class="brand-title-row">
-              <h1>NBA Morning Voice Agent</h1>
-              <span class="studio-tag">BROADCAST STUDIO</span>
-            </div>
-            <div class="status-strip" aria-live="polite">
-              <span id="ws-status-pill" class="pill pill-neutral" title="WebSocket real-time voice channel">
-                <span class="status-dot" id="ws-status-dot"></span>
-                <span id="ws-status-label">WS Connecting…</span>
-              </span>
-              <span id="providers-pill" class="pill pill-mono" title="Active AI model providers">
-                LLM: — · STT: — · TTS: —
-              </span>
-              <span id="slate-date-pill" class="pill pill-accent-soft" title="Latest synced NBA game slate">
-                Slate: —
-              </span>
-            </div>
-          </div>
+          <span class="brand-name">NBA Voice Agent</span>
+        </div>
+
+        <div class="topbar-meta" aria-live="polite">
+          <span id="live-date-pill" class="meta-pill" title="Estado del canal de voz y fecha NBA sincronizada">
+            <span class="live-dot" id="ws-dot"></span>
+            <span id="slate-date-text" class="mono">—</span>
+          </span>
+          <button type="button" id="model-pill-btn" class="meta-pill meta-pill-interactive mono" title="Cambiar modelo de IA">
+            <span id="active-model-text">cargando…</span>
+          </button>
         </div>
       </div>
 
-      <div class="topbar-right">
-        <!-- Language Toggle -->
-        <div class="control-group" aria-label="Language selector">
-          <div class="segmented" role="group" aria-label="Language">
-            <button type="button" class="segmented-btn active" id="lang-es-btn" data-lang="es">ES</button>
-            <button type="button" class="segmented-btn" id="lang-en-btn" data-lang="en">EN</button>
+      <nav class="topbar-right" aria-label="Controles principales">
+        <div class="lang-switch" role="group" aria-label="Idioma">
+          <button type="button" class="lang-btn active" id="lang-es-btn" data-lang="es">ES</button>
+          <button type="button" class="lang-btn" id="lang-en-btn" data-lang="en">EN</button>
+        </div>
+
+        <button type="button" class="nav-pill-btn" id="sync-nba-btn" title="Sincronizar últimos partidos NBA desde ESPN">
+          <span class="spinner hidden" id="sync-spinner" aria-hidden="true"></span>
+          <svg class="nav-icon" id="sync-icon" viewBox="0 0 20 20" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M16.2 10a6.2 6.2 0 1 1-1.8-4.4M16.2 3.8v3.4h-3.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span id="sync-nba-label">Actualizar NBA</span>
+        </button>
+
+        <button type="button" class="nav-pill-btn nav-pill-primary" id="open-connect-btn">
+          <svg class="nav-icon" viewBox="0 0 20 20" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M10 3.2v2.1M10 14.7v2.1M3.2 10h2.1M14.7 10h2.1M5.2 5.2l1.5 1.5M13.3 13.3l1.5 1.5M14.8 5.2l-1.5 1.5M6.7 13.3l-1.5 1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+            <circle cx="10" cy="10" r="2.3" stroke="currentColor" stroke-width="1.7" />
+          </svg>
+          <span id="open-connect-label">Conectar IA</span>
+        </button>
+
+        <button type="button" class="nav-pill-btn" id="open-inspector-btn" title="Abrir telemetría de ingeniería AI">
+          <svg class="nav-icon" viewBox="0 0 20 20" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M3.5 14.5 7.5 10l3 2.8 6-7.3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span id="open-inspector-label">Inspector</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- ==================== MAIN VOICE-FIRST STUDIO ==================== -->
+    <main class="studio-main">
+      <!-- VOICE AGENT STAGE -->
+      <section class="voice-stage" aria-label="Estudio de voz NBA">
+        <div class="stage-status-wrap" aria-live="polite">
+          <span class="status-pill" id="voice-status-pill" data-state="idle">
+            <span class="status-pill-dot" id="voice-status-dot"></span>
+            <span id="voice-status-text">Listo</span>
+          </span>
+          <span class="call-badge hidden" id="call-mode-badge">
+            <span class="call-badge-dot"></span>
+            <span id="call-mode-label">Llamada activa</span>
+          </span>
+        </div>
+
+        <!-- Animated Voice Orb -->
+        <div class="orb-stage">
+          <button
+            type="button"
+            class="voice-orb-btn"
+            id="voice-orb"
+            data-state="idle"
+            aria-label="Hablar con el agente NBA"
+            title="Pulsa para hablar o interrumpir"
+          >
+            <span class="orb-ring orb-ring-3" aria-hidden="true"></span>
+            <span class="orb-ring orb-ring-2" aria-hidden="true"></span>
+            <span class="orb-ring orb-ring-1" aria-hidden="true"></span>
+            <span class="orb-sphere" aria-hidden="true">
+              <span class="orb-highlight"></span>
+              <span class="orb-waves" id="orb-waves">
+                <i></i><i></i><i></i><i></i><i></i>
+              </span>
+            </span>
+          </button>
+        </div>
+
+        <!-- Primary Action Buttons -->
+        <div class="stage-actions">
+          <button type="button" class="action-btn action-btn-secondary" id="briefing-btn">
+            <svg class="btn-svg" id="briefing-btn-icon" viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true">
+              <path d="M6.4 4.3a1 1 0 0 0-1.5.86v9.68a1 1 0 0 0 1.5.86l8.4-4.84a1 1 0 0 0 0-1.72L6.4 4.3Z" />
+            </svg>
+            <span id="briefing-btn-label">Escuchar resumen de hoy</span>
+          </button>
+
+          <button type="button" class="action-btn action-btn-primary" id="call-btn">
+            <svg class="btn-svg" id="call-btn-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+              <rect x="7" y="2.6" width="6" height="9.8" rx="3" stroke="currentColor" stroke-width="1.8" />
+              <path d="M4.6 9.8a5.4 5.4 0 0 0 10.8 0M10 15.2v2.4M7.4 17.6h5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+            <span id="call-btn-label">Hablar con el agente</span>
+          </button>
+
+          <button type="button" class="action-btn action-btn-danger hidden" id="end-call-btn" title="Finalizar llamada manos libres">
+            <svg class="btn-svg" viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
+              <path d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+            </svg>
+            <span id="end-call-label">Colgar</span>
+          </button>
+        </div>
+
+        <!-- Clean Live Spoken Subtitles (NO scrolling chat feed, NO text input) -->
+        <div class="subtitles-panel" id="subtitles-panel" aria-live="polite">
+          <div class="subtitle-user hidden" id="subtitle-user-row">
+            <span class="subtitle-who" id="subtitle-user-who">Tú</span>
+            <p class="subtitle-user-text" id="subtitle-user-text"></p>
+          </div>
+
+          <div class="subtitle-agent" id="subtitle-agent-box">
+            <p class="subtitle-placeholder" id="subtitle-placeholder">
+              Pulsa <strong>Escuchar resumen de hoy</strong> o inicia una conversación por voz sobre la última jornada NBA.
+            </p>
+            <div class="subtitle-sentences hidden" id="subtitle-sentences"></div>
+          </div>
+
+          <!-- Briefing subtle progress bar (only visible during briefing playback) -->
+          <div class="briefing-progress-wrap hidden" id="briefing-progress-wrap">
+            <div class="briefing-progress-track" id="briefing-progress-track">
+              <div class="briefing-progress-fill" id="briefing-progress-fill"></div>
+            </div>
+            <span class="briefing-time mono" id="briefing-time">0:00 / 0:00</span>
+          </div>
+
+          <!-- Subtle Grounding / Tool Verification Pill -->
+          <div class="subtitle-footer hidden" id="subtitle-footer">
+            <button type="button" class="verification-pill" id="verification-pill" title="Ver trazas de verificación en Inspector">
+              <span class="verif-dot" id="verif-dot"></span>
+              <span id="verif-text">Box score verificado</span>
+            </button>
           </div>
         </div>
 
-        <!-- Favorite Teams Editor -->
-        <form id="favorites-form" class="favorites-editor" aria-label="Favorite NBA teams">
-          <label for="favorites-input" class="sr-only">Favorite Teams (3-letter NBA codes)</label>
-          <span class="fav-icon" aria-hidden="true" title="Favorite Teams">★</span>
+        <!-- 4 Subtle Clickable Voice-Topic Pills -->
+        <div class="topic-pills" id="topic-pills" aria-label="Temas rápidos por voz"></div>
+      </section>
+
+      <!-- REAL CURRENT NBA SCOREBOARD STRIP -->
+      <section class="scoreboard-section" aria-label="Marcadores de la jornada NBA">
+        <div class="section-header">
+          <div class="section-title-group">
+            <h2 id="scoreboard-heading">Jornada NBA</h2>
+            <span class="section-date mono" id="scoreboard-date">—</span>
+          </div>
+          <span class="section-hint" id="scoreboard-hint">Pulsa cualquier partido para escucharlo</span>
+        </div>
+
+        <div class="scoreboard-grid" id="scoreboard-grid">
+          <div class="scoreboard-empty">Cargando partidos de la última jornada…</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== CONECTAR IA MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="connect-modal" role="dialog" aria-modal="true" aria-labelledby="connect-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="connect-modal-title">Conectar IA y Preferencias</h2>
+          <p class="modal-subtitle" id="connect-modal-subtitle">Elige el modelo que dará voz e inteligencia al agente NBA.</p>
+        </div>
+        <button type="button" class="icon-close-btn" id="close-connect-btn" aria-label="Cerrar">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+            <path d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="connect-form" class="modal-body">
+        <div class="form-section">
+          <label class="form-label" id="lbl-provider">Proveedor de IA</label>
+          <div class="provider-grid" id="provider-grid" role="radiogroup" aria-label="Proveedor de IA">
+            <button type="button" class="provider-card" data-provider="groq">
+              <div class="provider-card-top">
+                <span class="provider-title">Groq</span>
+                <span class="provider-badge badge-teal">Gratis · Ultra-rápido</span>
+              </div>
+              <span class="provider-desc">Llama 3.3 70B + Whisper STT</span>
+            </button>
+
+            <button type="button" class="provider-card" data-provider="gemini">
+              <div class="provider-card-top">
+                <span class="provider-title">Gemini</span>
+                <span class="provider-badge badge-teal">Gratis</span>
+              </div>
+              <span class="provider-desc">Google Gemini 2.5 Flash</span>
+            </button>
+
+            <button type="button" class="provider-card" data-provider="openai">
+              <div class="provider-card-top">
+                <span class="provider-title">OpenAI</span>
+                <span class="provider-badge">Cloud</span>
+              </div>
+              <span class="provider-desc">GPT-4o mini / GPT-4o</span>
+            </button>
+
+            <button type="button" class="provider-card" data-provider="ollama">
+              <div class="provider-card-top">
+                <span class="provider-title">Ollama Local</span>
+                <span class="provider-badge badge-slate">100% Local</span>
+              </div>
+              <span class="provider-desc">qwen3.5:4b / gemma4:e4b-it-qat</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Cloud API Key -->
+        <div class="form-section" id="api-key-group">
+          <label for="provider-api-key" class="form-label" id="lbl-api-key">API Key</label>
           <input
-            id="favorites-input"
+            type="password"
+            id="provider-api-key"
+            class="field-input mono"
+            placeholder="Pega tu API key (se guarda en .env local)"
+            autocomplete="off"
+          />
+          <p class="field-help" id="api-key-help">Deja vacío para conservar la clave ya configurada en el servidor.</p>
+        </div>
+
+        <!-- Ollama Local Options -->
+        <div class="form-section hidden" id="ollama-group">
+          <label for="ollama-url-input" class="form-label">Ollama Base URL</label>
+          <input
             type="text"
-            class="fav-input"
+            id="ollama-url-input"
+            class="field-input mono"
+            value="http://localhost:11434/v1"
+            placeholder="http://localhost:11434/v1"
+          />
+          <div class="model-presets" id="ollama-presets">
+            <button type="button" class="preset-chip" data-model="qwen3.5:4b">qwen3.5:4b</button>
+            <button type="button" class="preset-chip" data-model="gemma4:e4b-it-qat">gemma4:e4b-it-qat</button>
+          </div>
+        </div>
+
+        <!-- Model Name -->
+        <div class="form-row-2">
+          <div class="form-section">
+            <label for="provider-model-input" class="form-label" id="lbl-model">Modelo</label>
+            <input
+              type="text"
+              id="provider-model-input"
+              class="field-input mono"
+              placeholder="llama-3.3-70b-versatile"
+              autocomplete="off"
+            />
+          </div>
+
+          <div class="form-section">
+            <label for="tts-select" class="form-label" id="lbl-tts">Voz del agente (TTS)</label>
+            <select id="tts-select" class="field-input">
+              <option value="edge">Neural Edge (Gratis · Recomendado)</option>
+              <option value="local">Local TTS</option>
+              <option value="mock">Mock (Solo pruebas)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Favorite Teams -->
+        <div class="form-section">
+          <label for="favorites-input" class="form-label" id="lbl-favorites">Equipos favoritos (códigos NBA)</label>
+          <input
+            type="text"
+            id="favorites-input"
+            class="field-input mono"
             value="BOS, LAL, DEN"
             placeholder="BOS, LAL, DEN"
             autocomplete="off"
             spellcheck="false"
-            title="Comma-separated NBA team codes (e.g. BOS, LAL, DEN)"
           />
-          <button type="submit" class="btn btn-ghost btn-xs" id="save-favorites-btn">Save</button>
-        </form>
+          <p class="field-help" id="favorites-help">Se priorizan en tu resumen matinal y se destacan en el marcador.</p>
+        </div>
 
-        <!-- Sync ESPN Live -->
-        <button type="button" class="btn btn-primary" id="sync-espn-btn" title="Sync latest NBA games, box scores &amp; recaps from ESPN">
-          <span class="btn-spinner hidden" id="sync-spinner" aria-hidden="true"></span>
-          <svg class="btn-icon" id="sync-icon" viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
-            <path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6M16.5 3.5v3.5H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-          <span id="sync-btn-label">Sync ESPN Live</span>
-        </button>
+        <div class="modal-footer">
+          <button type="button" class="modal-link-btn" id="use-mock-btn" title="Volver al modo demo determinista sin API">
+            Modo demo sin API
+          </button>
+          <div class="modal-footer-actions">
+            <button type="button" class="nav-pill-btn" id="cancel-connect-btn">Cancelar</button>
+            <button type="submit" class="action-btn action-btn-primary action-btn-sm" id="save-connect-btn">
+              <span id="save-connect-label">Conectar</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== INSPECTOR SLIDE-OVER DRAWER (HIDDEN BY DEFAULT) ==================== -->
+  <div class="drawer-backdrop hidden" id="inspector-backdrop" aria-hidden="true"></div>
+  <aside class="inspector-drawer" id="inspector-drawer" aria-label="Inspector de Ingeniería AI" aria-hidden="true">
+    <div class="drawer-header">
+      <div>
+        <h2 id="inspector-title">Inspector de Telemetría</h2>
+        <div class="drawer-sub mono" id="inspector-context">Sin turnos registrados todavía</div>
       </div>
-    </header>
+      <button type="button" class="icon-close-btn" id="close-inspector-btn" aria-label="Cerrar Inspector">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+          <path d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+      </button>
+    </div>
 
-    <!-- ==================== MAIN 2-COLUMN STUDIO GRID ==================== -->
-    <main class="studio-grid">
-      <!-- ==================== LEFT COLUMN: BRIEFING & VOICE CONSOLE ==================== -->
-      <section class="studio-col studio-col-left" aria-label="Morning Briefing and Voice Studio">
-        <!-- 1. MORNING BRIEFING CARD -->
-        <article class="card briefing-card" id="briefing-card">
-          <div class="card-header">
-            <div class="card-heading">
-              <div class="card-title-row">
-                <span class="section-dot section-dot-orange" aria-hidden="true"></span>
-                <h2>Morning Briefing</h2>
-                <span class="muted-tag">90s Pre-baked Recap</span>
-              </div>
-              <div class="card-badges">
-                <span id="briefing-cache-badge" class="pill pill-mono pill-neutral">Loading…</span>
-                <span id="briefing-grounding-badge" class="pill pill-neutral">—</span>
-              </div>
-            </div>
-            <div class="card-actions">
-              <button type="button" class="btn btn-accent" id="play-briefing-btn">
-                <svg class="btn-icon" id="briefing-play-icon" viewBox="0 0 20 20" width="15" height="15" fill="currentColor" aria-hidden="true">
-                  <path d="M6.3 4.1A1 1 0 0 0 4.8 5v10a1 1 0 0 0 1.5.9l8.6-5a1 1 0 0 0 0-1.8l-8.6-5Z" />
-                </svg>
-                <span id="play-briefing-label">Play Morning Briefing</span>
-              </button>
-              <button type="button" class="btn btn-ghost btn-icon-only" id="refresh-briefing-btn" title="Force regenerate morning briefing">
-                <svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
-                  <path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6M16.5 3.5v3.5H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-                <span class="sr-only">Refresh briefing</span>
-              </button>
-            </div>
+    <div class="drawer-tabs" role="tablist" aria-label="Secciones de telemetría">
+      <button type="button" class="drawer-tab active" role="tab" aria-selected="true" data-tab="waterfall">Latencia y Grounding</button>
+      <button type="button" class="drawer-tab" role="tab" aria-selected="false" data-tab="economics">Economía y Trazas</button>
+      <button type="button" class="drawer-tab" role="tab" aria-selected="false" data-tab="evals">Eval Ablations</button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- TAB 1: LATENCY WATERFALL, TOOLS & GROUNDING -->
+      <section class="drawer-panel active" id="panel-waterfall" role="tabpanel">
+        <div class="kpi-row-3">
+          <div class="kpi-box kpi-box-accent">
+            <span class="kpi-lbl">TTFA (1st Audio)</span>
+            <strong class="kpi-val mono" id="wf-ttfa-val">—</strong>
           </div>
-
-          <!-- Built-in Audio Player & Waveform -->
-          <div class="audio-bar" id="briefing-audio-bar">
-            <div class="waveform" id="briefing-waveform" aria-hidden="true">
-              <span></span><span></span><span></span><span></span><span></span>
-              <span></span><span></span><span></span><span></span><span></span>
-              <span></span><span></span>
-            </div>
-            <div class="audio-progress-wrap">
-              <div class="audio-meta-row">
-                <span id="briefing-audio-status" class="audio-status-text">Ready to broadcast</span>
-                <span id="briefing-audio-time" class="mono audio-time">0:00 / 0:00</span>
-              </div>
-              <div class="progress-track" id="briefing-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-                <div class="progress-fill" id="briefing-progress-fill"></div>
-              </div>
-            </div>
+          <div class="kpi-box">
+            <span class="kpi-lbl">Total Turn</span>
+            <strong class="kpi-val mono" id="wf-total-val">—</strong>
           </div>
-
-          <!-- Ranked Storylines -->
-          <div class="storylines-section">
-            <div class="sub-header-row">
-              <span class="sub-label">Ranked Storylines</span>
-              <span id="briefing-date-meta" class="mono muted-xs">—</span>
-            </div>
-            <div id="storylines-list" class="storylines-list">
-              <div class="empty-inline">Loading morning slate storylines…</div>
-            </div>
+          <div class="kpi-box">
+            <span class="kpi-lbl">LLM TTFT / Tools</span>
+            <strong class="kpi-val mono" id="wf-ttft-tools-val">—</strong>
           </div>
+        </div>
 
-          <!-- Expandable Broadcast Script -->
-          <details class="script-accordion" id="briefing-script-details">
-            <summary>
-              <span>Broadcast Script</span>
-              <span id="briefing-script-meta" class="mono muted-xs">0 sentences</span>
-            </summary>
-            <div id="briefing-script-body" class="script-body">No briefing script loaded yet.</div>
-          </details>
-        </article>
-
-        <!-- 2. LIVE STREAMING VOICE & CHAT CONSOLE -->
-        <article class="card console-card">
-          <div class="card-header">
-            <div class="card-heading">
-              <div class="card-title-row">
-                <span class="section-dot section-dot-cyan" aria-hidden="true"></span>
-                <h2>Live Voice &amp; Chat Console</h2>
-              </div>
-              <div class="pipeline-status" id="pipeline-status-badge" aria-live="polite">
-                <span class="stage-dot stage-idle" id="stage-dot"></span>
-                <span id="stage-label" class="mono">IDLE</span>
-                <span id="stage-detail" class="stage-detail"></span>
-              </div>
-            </div>
-            <div class="card-actions">
-              <label class="toggle-control" title="Stream spoken TTS audio for assistant responses">
-                <input type="checkbox" id="tts-toggle" checked />
-                <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                <span class="toggle-label">Voice Audio</span>
-              </label>
-              <button type="button" class="btn btn-ghost btn-xs" id="clear-chat-btn" title="Start a fresh voice session">New Session</button>
-            </div>
+        <div class="insp-block">
+          <div class="insp-block-head">
+            <h3>Latency Waterfall</h3>
+            <span class="mono muted-xs" id="wf-scale-label">Scale: 0 ms</span>
           </div>
-
-          <!-- Scrolling Conversation Timeline -->
-          <div id="chat-timeline" class="chat-timeline" role="log" aria-live="polite">
-            <div class="welcome-banner" id="welcome-banner">
-              <div class="welcome-title">Ready for tip-off.</div>
-              <p>Hold the mic to talk or pick a quick-ask chip below. Every answer streams sentence-by-sentence with tool calls, entity resolution, and numeric grounding verified in real time.</p>
-            </div>
+          <div class="wf-stacked" id="waterfall-stacked"></div>
+          <div class="wf-rows" id="waterfall-rows">
+            <div class="empty-msg">Habla con el agente o pulsa un tema para inspeccionar latencias por etapa.</div>
           </div>
+        </div>
 
-          <!-- Mic error / info notice -->
-          <div id="mic-notice" class="inline-notice hidden" role="alert"></div>
-
-          <!-- Quick-Ask NBA Prompt Chips -->
-          <div class="prompt-chips" id="prompt-chips" aria-label="Quick NBA questions"></div>
-
-          <!-- Voice & Text Composer -->
-          <div class="composer">
-            <div class="voice-controls-row">
-              <button
-                type="button"
-                class="btn btn-mic"
-                id="mic-btn"
-                title="Hold to talk (or click to start/stop recording)"
-                aria-pressed="false"
-              >
-                <svg class="btn-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
-                  <rect x="7" y="2.5" width="6" height="10" rx="3" stroke="currentColor" stroke-width="1.8" />
-                  <path d="M4.5 9.8a5.5 5.5 0 0 0 11 0M10 15.3V18M7.5 18h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-                </svg>
-                <span id="mic-btn-label">Hold to Talk</span>
-                <span id="mic-timer" class="mono mic-timer hidden">0:00</span>
-              </button>
-
-              <button
-                type="button"
-                class="btn btn-barge"
-                id="barge-in-btn"
-                disabled
-                title="Immediately stop speaking and interrupt the assistant (barge-in)"
-              >
-                <svg class="btn-icon" viewBox="0 0 20 20" width="15" height="15" fill="currentColor" aria-hidden="true">
-                  <rect x="4.5" y="4.5" width="11" height="11" rx="2" />
-                </svg>
-                <span>Interrupt</span>
-              </button>
-
-              <div class="speaking-indicator hidden" id="speaking-indicator" aria-live="polite">
-                <div class="mini-bars" aria-hidden="true">
-                  <span></span><span></span><span></span><span></span>
-                </div>
-                <span id="speaking-indicator-text" class="mono">Speaking…</span>
-              </div>
-            </div>
-
-            <form id="chat-form" class="text-input-row">
-              <label for="chat-input" class="sr-only">Ask about last night's NBA games</label>
-              <input
-                id="chat-input"
-                type="text"
-                class="chat-input"
-                placeholder="Ask about last night's NBA slate, box scores, clutch plays, or injuries…"
-                autocomplete="off"
-              />
-              <button type="submit" class="btn btn-accent" id="send-btn">
-                <span>Send</span>
-                <svg class="btn-icon" viewBox="0 0 20 20" width="14" height="14" fill="none" aria-hidden="true">
-                  <path d="M3.5 10h13m0 0-5-5m5 5-5 5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              </button>
-            </form>
+        <div class="insp-block">
+          <div class="insp-block-head">
+            <h3>Entity Resolution &amp; Coreference</h3>
+            <span class="tag-pill" id="entity-coref-badge">—</span>
           </div>
-        </article>
+          <div id="entity-inspector" class="insp-content">
+            <div class="empty-msg">Sin entidades resueltas todavía.</div>
+          </div>
+        </div>
+
+        <div class="insp-block">
+          <div class="insp-block-head">
+            <h3>Tool Calls JSON</h3>
+            <span class="tag-pill mono" id="tools-count-badge">0 calls</span>
+          </div>
+          <div id="tools-inspector" class="insp-content">
+            <div class="empty-msg">Sin llamadas a herramientas todavía.</div>
+          </div>
+        </div>
+
+        <div class="insp-block">
+          <div class="insp-block-head">
+            <h3>Numeric Grounding Verifier</h3>
+            <span class="tag-pill" id="grounding-status-pill">—</span>
+          </div>
+          <div id="grounding-inspector" class="insp-content">
+            <div class="empty-msg">Los resultados de verificación numérica aparecen tras cada turno.</div>
+          </div>
+        </div>
       </section>
 
-      <!-- ==================== RIGHT COLUMN: AI ENGINEERING TELEMETRY & EVALS ==================== -->
-      <aside class="studio-col studio-col-right" aria-label="AI Engineering Telemetry and Evals Inspector">
-        <article class="card inspector-card">
-          <!-- Tab Bar -->
-          <div class="tabs-bar" role="tablist" aria-label="Telemetry Inspector Tabs">
-            <button type="button" class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-waterfall" id="tab-waterfall" data-tab="waterfall">
-              Latency &amp; Grounding
-            </button>
-            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-economics" id="tab-economics" data-tab="economics">
-              Economics &amp; Traces
-            </button>
-            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-evals" id="tab-evals" data-tab="evals">
-              Eval Ablations
-            </button>
+      <!-- TAB 2: UNIT ECONOMICS & TRACES -->
+      <section class="drawer-panel" id="panel-economics" role="tabpanel">
+        <div class="insp-block-head">
+          <span class="muted-xs">FDE Unit Economics ($0 Stack vs Enterprise)</span>
+          <button type="button" class="mini-btn" id="refresh-traces-btn">Actualizar</button>
+        </div>
+
+        <div class="econ-row">
+          <div class="econ-box econ-box-teal">
+            <div class="econ-top">
+              <span class="kpi-lbl">Actual Stack Spend</span>
+              <span class="tag-pill tag-teal">$0 STACK</span>
+            </div>
+            <strong class="econ-num mono" id="econ-actual-cost">$0.00</strong>
+            <div class="muted-xs mono" id="econ-actual-meta">0 prompt · 0 comp · 0 chars</div>
           </div>
 
-          <!-- ========== TAB 1: LATENCY WATERFALL & GROUNDING ========== -->
-          <section class="tab-panel active" id="panel-waterfall" role="tabpanel" aria-labelledby="tab-waterfall">
-            <div class="inspector-context-bar">
-              <div>
-                <span class="sub-label">Inspected Turn</span>
-                <span id="inspected-turn-id" class="mono muted-xs">No turn yet</span>
-              </div>
-              <div id="inspected-providers" class="mono muted-xs">—</div>
+          <div class="econ-box">
+            <div class="econ-top">
+              <span class="kpi-lbl">Enterprise / 1k Turns</span>
+              <span class="tag-pill">GPT-4o + 11Labs</span>
             </div>
+            <strong class="econ-num mono" id="econ-projected-total">$0.00</strong>
+            <div class="muted-xs mono" id="econ-projected-breakdown">OpenAI: $0.00 · ElevenLabs: $0.00</div>
+          </div>
+        </div>
 
-            <!-- Highlighted TTFA & Total KPIs -->
-            <div class="kpi-grid kpi-grid-3">
-              <div class="kpi-card kpi-highlight-cyan">
-                <span class="kpi-label">TTFA (First Audio)</span>
-                <strong id="wf-ttfa-val" class="kpi-value mono">—</strong>
-                <span class="kpi-sub">VAD → TTS 1st chunk</span>
-              </div>
-              <div class="kpi-card">
-                <span class="kpi-label">Total Turn</span>
-                <strong id="wf-total-val" class="kpi-value mono">—</strong>
-                <span class="kpi-sub">End-to-end latency</span>
-              </div>
-              <div class="kpi-card">
-                <span class="kpi-label">LLM TTFT / Tools</span>
-                <strong id="wf-ttft-tools-val" class="kpi-value mono">—</strong>
-                <span class="kpi-sub">Model + SQL/RAG</span>
-              </div>
-            </div>
+        <div class="kpi-row-4">
+          <div class="kpi-box">
+            <span class="kpi-lbl">P50 TTFA</span>
+            <strong class="kpi-val-sm mono" id="stat-p50-ttfa">—</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-lbl">P95 TTFA</span>
+            <strong class="kpi-val-sm mono" id="stat-p95-ttfa">—</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-lbl">Grounding</span>
+            <strong class="kpi-val-sm mono" id="stat-grounding-rate">—</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-lbl">Turns</span>
+            <strong class="kpi-val-sm mono" id="stat-total-turns">0</strong>
+          </div>
+        </div>
 
-            <!-- Horizontal Stacked & Layered Latency Waterfall -->
-            <div class="inspector-block">
-              <div class="block-header">
-                <h3>Latency Waterfall</h3>
-                <span class="mono muted-xs" id="wf-scale-label">Scale: 0 ms</span>
-              </div>
-              <div id="waterfall-stacked" class="waterfall-stacked" title="Stacked pipeline stage distribution"></div>
-              <div id="waterfall-rows" class="waterfall-rows">
-                <div class="empty-inline">Send a message or voice query to inspect stage-by-stage latency.</div>
-              </div>
-            </div>
+        <div class="insp-block">
+          <div class="insp-block-head">
+            <h3>Recent Turns</h3>
+            <span class="muted-xs">Pulsa una fila para ver su waterfall</span>
+          </div>
+          <div class="table-scroll">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th>Query</th>
+                  <th class="num">Tools</th>
+                  <th class="num">TTFA</th>
+                  <th>Check</th>
+                </tr>
+              </thead>
+              <tbody id="traces-tbody">
+                <tr><td colspan="4" class="empty-cell">Sin trazas registradas.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
 
-            <!-- Entity Resolution & Coreference Inspector -->
-            <div class="inspector-block">
-              <div class="block-header">
-                <h3>Entity Resolution &amp; Coreference</h3>
-                <span id="entity-coref-badge" class="pill pill-neutral">—</span>
-              </div>
-              <div id="entity-inspector" class="entity-inspector">
-                <div class="empty-inline">No resolved entities yet.</div>
-              </div>
-            </div>
-
-            <!-- Tool Calls Inspector -->
-            <div class="inspector-block">
-              <div class="block-header">
-                <h3>Tool Calls Inspector</h3>
-                <span id="tools-count-badge" class="pill pill-mono pill-neutral">0 calls</span>
-              </div>
-              <div id="tools-inspector" class="tools-inspector">
-                <div class="empty-inline">No tool calls recorded yet.</div>
-              </div>
-            </div>
-
-            <!-- Numeric Grounding Verifier Panel -->
-            <div class="inspector-block">
-              <div class="block-header">
-                <h3>Numeric Grounding Verifier</h3>
-                <span id="grounding-status-pill" class="pill pill-neutral">—</span>
-              </div>
-              <div id="grounding-inspector" class="grounding-inspector">
-                <div class="empty-inline">Grounding verification results appear after each turn.</div>
-              </div>
-            </div>
-          </section>
-
-          <!-- ========== TAB 2: UNIT ECONOMICS & SESSION TELEMETRY ========== -->
-          <section class="tab-panel" id="panel-economics" role="tabpanel" aria-labelledby="tab-economics">
-            <div class="inspector-context-bar">
-              <span class="sub-label">FDE Unit Economics ($0 Stack vs Enterprise)</span>
-              <button type="button" class="btn btn-ghost btn-xs" id="refresh-traces-btn">Refresh</button>
-            </div>
-
-            <!-- Actual vs Projected Enterprise Economics -->
-            <div class="econ-grid">
-              <div class="econ-card econ-actual">
-                <div class="econ-header">
-                  <span class="kpi-label">Actual Stack Spend</span>
-                  <span class="pill pill-emerald">$0 STACK</span>
-                </div>
-                <strong id="econ-actual-cost" class="econ-big mono">$0.00</strong>
-                <div id="econ-actual-meta" class="econ-sub mono">0 prompt · 0 comp tok · 0 TTS chars</div>
-              </div>
-
-              <div class="econ-card econ-projected">
-                <div class="econ-header">
-                  <span class="kpi-label">Projected Enterprise / 1k Turns</span>
-                  <span class="pill pill-orange">GPT-4o + 11Labs</span>
-                </div>
-                <strong id="econ-projected-total" class="econ-big mono">$0.00</strong>
-                <div id="econ-projected-breakdown" class="econ-sub mono">OpenAI: $0.00 · ElevenLabs: $0.00</div>
-              </div>
-            </div>
-
-            <!-- Session Latency & Grounding Summary -->
-            <div class="inspector-block">
-              <div class="block-header">
-                <h3>Session Telemetry Summary</h3>
-                <span id="traces-count-label" class="mono muted-xs">0 turns</span>
-              </div>
-              <div class="kpi-grid kpi-grid-4">
-                <div class="kpi-card">
-                  <span class="kpi-label">P50 TTFA</span>
-                  <strong id="stat-p50-ttfa" class="kpi-value-sm mono">—</strong>
-                </div>
-                <div class="kpi-card">
-                  <span class="kpi-label">P95 TTFA</span>
-                  <strong id="stat-p95-ttfa" class="kpi-value-sm mono">—</strong>
-                </div>
-                <div class="kpi-card">
-                  <span class="kpi-label">Grounding Pass</span>
-                  <strong id="stat-grounding-rate" class="kpi-value-sm mono">—</strong>
-                </div>
-                <div class="kpi-card">
-                  <span class="kpi-label">Total Turns</span>
-                  <strong id="stat-total-turns" class="kpi-value-sm mono">0</strong>
-                </div>
-              </div>
-            </div>
-
-            <!-- Recent Turns Table -->
-            <div class="inspector-block">
-              <div class="block-header">
-                <h3>Recent Turns</h3>
-                <span class="muted-xs">Click a row to inspect waterfall</span>
-              </div>
-              <div class="table-wrap">
-                <table class="data-table" id="traces-table">
-                  <thead>
-                    <tr>
-                      <th>Query</th>
-                      <th class="num">Tools</th>
-                      <th class="num">TTFA</th>
-                      <th class="num">Total</th>
-                      <th>Grounding</th>
-                    </tr>
-                  </thead>
-                  <tbody id="traces-tbody">
-                    <tr>
-                      <td colspan="5" class="empty-cell">No recorded turns yet.</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </section>
-
-          <!-- ========== TAB 3: EVAL ABLATION RESULTS ========== -->
-          <section class="tab-panel" id="panel-evals" role="tabpanel" aria-labelledby="tab-evals">
-            <div class="inspector-context-bar">
-              <div>
-                <span class="sub-label">Offline Eval Ablation Suite</span>
-                <span id="evals-generated-at" class="mono muted-xs">—</span>
-              </div>
-              <button type="button" class="btn btn-ghost btn-xs" id="refresh-evals-btn">Refresh Evals</button>
-            </div>
-
-            <div id="evals-container">
-              <div class="empty-inline">Loading latest evaluation ablation results…</div>
-            </div>
-          </section>
-        </article>
-      </aside>
-    </main>
-  </div>
+      <!-- TAB 3: EVAL ABLATION TABLE -->
+      <section class="drawer-panel" id="panel-evals" role="tabpanel">
+        <div class="insp-block-head">
+          <span class="muted-xs mono" id="evals-generated-at">—</span>
+          <button type="button" class="mini-btn" id="refresh-evals-btn">Actualizar</button>
+        </div>
+        <div id="evals-container">
+          <div class="empty-msg">Cargando resultados de evaluación…</div>
+        </div>
+      </section>
+    </div>
+  </aside>
 
   <!-- Toast Notification Container -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
