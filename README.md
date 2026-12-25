@@ -1,8 +1,27 @@
 # NBA Morning Voice Agent
 
-A real-time streaming **Voice & Conversational AI Agent** specialized in the NBA — designed to deliver a personalized 90-second morning briefing and answer live follow-up questions with verified box scores, DuckDB SQL analytics, clutch play-by-play runs, and Hybrid RAG over injury reports and game recaps on a **$0/month stack**.
+> A real-time, voice-first **NBA Morning Briefing & Conversational AI Agent** built on a **$0/month production stack** — combining live same-day ESPN NBA data, embedded **DuckDB** SQL analytics, **Hybrid RAG** (BM25 + dense vectors + RRF), **WebSocket sentence-level audio streaming**, mid-turn **barge-in memory truncation**, deterministic **numeric grounding verification**, and a **37-case × 4-variant evaluation suite**.
 
-Built in pure Python (zero opaque agent frameworks) with strict Pydantic contracts, WebSocket sentence-level audio streaming, mid-turn *barge-in* memory truncation, deterministic numeric grounding verification, latency waterfall telemetry, and a reproducible 37-case quantitative evaluation suite.
+No opaque agent frameworks (pure Python + Pydantic + FastAPI + DuckDB + vanilla Web Audio). Every component is modular, measurable, and covered by **99 automated `pytest` tests** and GitHub Actions CI.
+
+---
+
+## Highlights
+
+- **HappyRobot-Inspired Light Voice Studio**: Clean light-mode voice interface with an **audio-reactive 3D Basketball Orb** (`Web Audio API AnalyserNode`), subtle architectural **NBA half-court blueprint background**, hands-free voice call loop with instant **barge-in**, and a **right-hand live scoreboard sidebar** featuring official NBA team logos and date switching.
+- **Live Same-Day NBA Data ($0, No API Key)**: Dual-mode warehouse powered by **ESPN public JSON** (`sync_nba.py`) syncing live, completed, and scheduled games, full player box scores, standings, clutch play-by-play, injuries, and recaps directly into **DuckDB** (`data/nba_live.duckdb`) with thread-safe auto-reconnection.
+- **Real Analytical Depth (Not a Chatbot Wrapper)**:
+  - DuckDB window-function views (`v_player_rolling_5`) computing 5-game rolling averages, season baselines, and Z-score form deltas.
+  - Dean Oliver **Four Factors** decomposition (`v_game_four_factors`: `eFG%`, `TOV%`, `ORB%`, `FTr`) explaining *why* a team won.
+  - Deterministic **clutch decisive run detector** from play-by-play data.
+  - **Game Excitement Index (GEI)** storyline ranker with favorite-team boosting.
+- **Hybrid RAG over Unstructured NBA Context**: Combines pure-Python **BM25** lexical search with dense cosine vectors (`HashProjection` default / optional `fastembed` ONNX) fused via **Reciprocal Rank Fusion (RRF, `k=60`)** to answer injury, quote, and recap questions alongside SQL stats.
+- **Deterministic NBA Entity Resolver**: Maps all 30 franchises (ES/EN aliases with uppercase collision guards), star nicknames (*Wemby*, *SGA*, *Joker*, *Greek Freak*, *Steph*), STT typos (`difflib`), Spanish imperative guards (*"Dame el resumen..."* never triggers Damian Lillard), and multi-turn / enclitic coreference (*"¿Y cómo tiró él?"*, *"Compáralo con Steph"*).
+- **Dynamic Model Catalog & Multi-Provider Support (`Conectar IA`)**: Switch in 1 click from the UI (or `.env`) between **Google Gemini** (`gemini-helium`, `gemini-3-flash-preview`, `gemini-3.1-pro-preview`, `gemini-2.5-pro/flash`, plus live `/models` discovery), **Groq Free Tier**, **OpenAI**, **Local Ollama**, or deterministic **Mock** mode. Includes `reasoning_effort="low"`, `<think>` tag stripping, and automatic retry with exponential backoff.
+- **Voice Engineering & Grounding Guardrails**:
+  - **Dynamic Roster Biasing** for Whisper STT (injects last night's active NBA roster into the Whisper `prompt`).
+  - **Numeric Grounding Verifier** checking every emitted statistic against tool outputs (0 tolerance on box-score integers, ≤1.5% on floats/percentages) + **Voice Style Sanitizer** (zero markdown/tables/URLs in spoken text).
+  - **Slide-Over Engineering Inspector**: Latency Waterfall (`VAD → STT → Entity Resolve → Tools → LLM TTFT → TTS → TTFA`), Tool Call JSON, Grounding status, `$0.00` vs. enterprise Unit Economics, and Eval Ablation results.
 
 ---
 
@@ -10,78 +29,59 @@ Built in pure Python (zero opaque agent frameworks) with strict Pydantic contrac
 
 ```mermaid
 flowchart TD
-    subgraph MorningBatch ["Morning Batch Pipeline (07:00 AM / CLI sync)"]
-        ESPN["ESPN Public NBA JSON\n(scoreboard, box scores, play-by-play,\ninjuries, standings, recaps)"] --> ETL["sync_nba.py\n(Pydantic + retry/backoff)"]
-        Snap["Pinned Snapshot Builder\n(CI / offline deterministic mode)"] --> DDB
+    subgraph Ingest ["Live NBA ETL & Analytical Warehouse ($0)"]
+        ESPN["ESPN Public NBA JSON\n(same-day scoreboard, box scores,\nplay-by-play, standings, injuries, recaps)"] --> ETL["sync_nba.py\n(Pydantic validation + retry/backoff)"]
+        Snap["snapshot_builder.py\n(pinned snapshot for CI & evals)"] -.-> DDB
         ETL --> DDB[("DuckDB Warehouse\n(games, player_box_scores,\nteam_analytics, play_by_play,\nSQL views: Four Factors & Rolling 5)")]
         ETL --> RAG["Hybrid RAG Index\n(BM25 + Dense/FastEmbed + RRF)"]
-        DDB --> PreBake["MorningBriefingService\n(90s grounded script + cached audio)"]
-        RAG --> PreBake
+        DDB --> Briefing["MorningBriefingService\n(90s grounded script + cached MP3)"]
+        RAG --> Briefing
     end
 
-    subgraph Realtime ["FastAPI Streaming Voice Server (WebSocket + REST)"]
-        UI["Broadcast Studio Web UI\n(AudioWorklet/MediaRecorder + Barge-in\n+ Latency Waterfall + Evals Tab)"] <-->|WS audio & JSON events| VAD["VoiceActivityDetector\n(RMS/Silero ONNX endpointing)"]
-        VAD --> STT["STTProvider\n(Groq Whisper / faster-whisper / Mock\n+ Dynamic Roster Biasing)"]
-        STT --> Resolver["NBAEntityResolver\n(30 teams, nicknames, STT fuzzy,\nmulti-turn ES/EN coreference)"]
-        Resolver --> Agent["NBAVoiceAgent (streaming loop)\nLLMProvider: Groq | Gemini | Ollama | Mock"]
-        Agent <--> Tools["NBAToolbox (9 deterministic tools)\nSQL Analytics + Clutch PBP + Hybrid RAG"]
+    subgraph Runtime ["FastAPI Streaming Voice Server (REST + WebSocket)"]
+        UI["Light Voice-First Studio\n(Audio-Reactive Basketball Orb,\nRight Scoreboard Sidebar w/ Logos,\nConectar IA Modal, Inspector Drawer)"] <-->|WS audio/events| VAD["VoiceActivityDetector\n(RMS / Silero ONNX)"]
+        VAD --> STT["STTProvider\n(Browser Speech / Groq Whisper\n+ Dynamic Roster Biasing)"]
+        STT --> ER["NBAEntityResolver\n(30 teams, nicknames, STT fuzzy,\nES/EN multi-turn coreference)"]
+        ER --> Agent["NBAVoiceAgent (streaming)\nOpenAI-compat: Gemini | Groq | OpenAI | Ollama | Mock"]
+        Agent <--> Tools["NBAToolbox (9 deterministic tools)\nDuckDB SQL + Clutch PBP + Hybrid RAG"]
         Tools <--> DDB
         Tools <--> RAG
         Agent --> Chunker["Sentence Boundary Chunker\n+ Voice Style Sanitizer"]
-        Chunker --> Verifier["Numeric Grounding Verifier\n(0-tol ints, 1.5% floats/pcts)"]
-        Verifier --> TTS["TTSProvider (streaming)\nedge-tts | kokoro/piper | mock"]
+        Chunker --> Verifier["Numeric Grounding Verifier"]
+        Verifier --> TTS["TTSProvider (streaming)\nedge-tts neural | local | mock"]
         TTS -->|sentence audio chunks| UI
         Agent -.-> Telemetry[("TelemetryStore (JSONL)\nTTFA Waterfall + Unit Economics")]
     end
 
-    PreBake -->|"<100ms cached playback"| UI
+    Briefing -->|"instant cached playback"| UI
     Evals["evals/run_eval.py\n(37 cases × 4 ablations)"] --> Agent
 ```
 
 ---
 
-## Key AI Engineering Highlights
-
-1. **Streaming Voice Pipeline with Barge-In & Memory Truncation**
-   - Sentence-level streaming (`server.py` WebSocket `/ws/voice/{session_id}` + `web/app.js` audio queue): sentence 0 starts playing immediately while the LLM streams the remaining sentences.
-   - Mid-turn **barge-in** (`{"type": "barge_in", "spoken_sentences_completed": k}`): cancels the active `asyncio.Event` task, clears queued browser audio, and truncates assistant memory in `SessionState` strictly to what the user actually heard.
-2. **Dynamic Roster Biasing for Speech-to-Text (`providers/stt.py`)**
-   - Automatically extracts the active player roster from last night's DuckDB slate and injects it into Whisper's `prompt` parameter so multilingual STT avoids mangling NBA surnames (*Wembanyama*, *Antetokounmpo*, *Gilgeous-Alexander*, *Doncic*).
-3. **Structured DuckDB Analytics + Unstructured Hybrid RAG**
-   - **DuckDB** (`warehouse.py`) runs real analytical SQL views: 5-game rolling windows (`v_player_rolling_5` with season baseline deltas & Z-scores), Dean Oliver **Four Factors** decomposition (`v_game_four_factors`), deterministic **clutch decisive run detection**, and **Game Excitement Index (GEI)** storyline ranking with favorite-team boosting.
-   - **Hybrid RAG** (`retrieval.py`) fuses BM25 lexical search with dense cosine vectors via **Reciprocal Rank Fusion (RRF)** (`k=60`) over injury reports, game recaps, and post-game quotes (optional `fastembed` ONNX plugin).
-4. **Deterministic NBA Entity Resolver (`entities.py`)**
-   - Resolves all 30 franchises (ES/EN aliases with uppercase guards for colliding words like Spanish `por`/`mil`), star nicknames (`Wemby`, `SGA`, `Joker`, `Greek Freak`), STT typos (`difflib`), Spanish imperative guards (`"Dame el resumen"` never triggers Damian Lillard), and multi-turn/enclitic coreference (`"¿Y cómo tiró él?"`, `"Compáralo con Steph"`).
-5. **Numeric Grounding Verifier & Voice Style Sanitizer (`verifier.py`)**
-   - Cross-checks every number emitted by the agent against tool outputs (strict integer matching, 1.5% tolerance on floats/percentages with ratio↔percentage awareness) and enforces spoken-language formatting (no markdown tables, bullets, headers, or URLs).
-6. **Observability & Unit Economics (`telemetry.py`)**
-   - Logs per-turn latency breakdowns (`VAD`, `STT`, `Entity Resolve`, `Tools`, `LLM TTFT`, `TTS First Chunk`, `TTFA`, `Total`) and contrasts `$0.00` actual spend on the free stack against projected enterprise spend per 1,000 turns (GPT-4o + Whisper + ElevenLabs).
-
----
-
 ## $0/Month Stack Options
 
-Switch seamlessly via `.env` (see [.env.example](.env.example)):
+Configure via the **`Conectar IA`** button in the UI or in `.env` (see [.env.example](.env.example)):
 
-| Layer | Cloud Free Tier ($0, Fastest) | 100% Local Offline ($0) | CI / Deterministic Mock ($0) |
+| Layer | Cloud Free Tier ($0) | 100% Local Offline ($0) | CI / Deterministic Mock ($0) |
 | :--- | :--- | :--- | :--- |
-| **NBA Data** | ESPN Public JSON (`sync_nba.py`) | Cached in **DuckDB** | Pinned `eval_snapshot.duckdb` |
-| **RAG** | `BM25` + local dense / `fastembed` | Same (CPU ONNX) | Deterministic BM25 + Hash Dense |
-| **STT** | **Groq** `whisper-large-v3-turbo` | `faster-whisper` (CPU int8) | `MockSTTProvider` |
-| **LLM** | **Groq** `llama-3.3-70b-versatile` or **Gemini 2.5 Flash** | **Ollama** `qwen2.5:7b` | Data-driven `MockLLMProvider` |
+| **NBA Data** | ESPN Public JSON (`sync_nba.py`) | Embedded **DuckDB** cache | Pinned `eval_snapshot.duckdb` |
+| **RAG** | BM25 + local dense / `fastembed` | Same (CPU ONNX) | Deterministic BM25 + Hash Dense |
+| **STT** | Browser `SpeechRecognition` or **Groq** `whisper-large-v3-turbo` | `faster-whisper` (CPU int8) | `MockSTTProvider` |
+| **LLM** | **Google Gemini** (`gemini-3-flash-preview` / `gemini-helium` / `2.5`) or **Groq** (`llama-3.3-70b-versatile`) | **Ollama** (`qwen3.5:4b`, `gemma4`) | Data-driven `MockLLMProvider` |
 | **TTS** | **`edge-tts`** (`es-ES-AlvaroNeural` / `en-US-AndrewNeural`) | `kokoro-onnx` / `piper` hook | `MockTTSProvider` |
 
 ---
 
-## Quantitative Evals & Ablations
+## Quantitative Evals & Architectural Ablations
 
-Run the full 37-case deterministic evaluation suite (spanning 7 categories: `slate_recap`, `box_score`, `advanced_analytics`, `clutch_pbp`, `rag_injury_news`, `multi_turn_coref`, and `abstention_trap` in Spanish & English) across 4 architectural ablations:
+Reproducible offline evaluation over **37 bilingual (ES/EN) cases** spanning 7 categories (`slate_recap`, `box_score`, `advanced_analytics`, `clutch_pbp`, `rag_injury_news`, `multi_turn_coref`, `abstention_trap`) against the pinned snapshot:
 
 ```bash
 python -m evals.run_eval
 ```
 
-Latest verified results from [reports/eval_report.md](reports/eval_report.md):
+Verified results from [reports/eval_report.md](reports/eval_report.md):
 
 | Variant | Cases | Tool Acc | Entity Acc | Numeric Recall | Grounding Pass | Abstention F1 | Voice OK | P50 TTFA (ms) | P95 TTFA (ms) | P50 Total (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -90,82 +90,115 @@ Latest verified results from [reports/eval_report.md](reports/eval_report.md):
 | `tools_er_bm25_rag` | 37 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 7.5 | 27.2 | 9.2 |
 | `full_pipeline_hybrid` | 37 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 9.5 | 32.4 | 12.2 |
 
-> **Why these ablations matter**: Removing Entity Resolution + Hybrid RAG drops Tool Accuracy from **100% → 46%** and Abstention F1 from **100% → 57.1%**, proving quantitatively why deterministic entity/coreference resolution and RAG matter before the LLM even speaks.
+**Key takeaway**: Removing deterministic Entity Resolution and Hybrid RAG cuts Tool Selection Accuracy from **100% → 46.0%** and Abstention F1 from **100% → 57.1%**, quantifying why structured pre-LLM entity/coreference resolution and hybrid retrieval are essential for reliable voice agents.
 
 ---
 
 ## Quickstart
 
+### 1. Install
+
 ```bash
-# 1. Create virtualenv & install
+git clone https://github.com/pceba/nba-agent.git
+cd nba-agent
+
 python -m venv .venv
 # Windows PowerShell:
 .\.venv\Scripts\Activate.ps1
+# macOS / Linux:
+# source .venv/bin/activate
+
 pip install -e ".[dev]"
-
-# 2. (Optional) Configure free live voice/LLM keys in .env
-cp .env.example .env
-
-# 3. Launch the Broadcast Studio UI + WebSocket Server
-nba-agent serve --host 127.0.0.1 --port 8000
-# Open http://127.0.0.1:8000
 ```
 
-### Useful CLI Commands
+### 2. Run the Voice Studio
 
 ```bash
-# Sync real NBA games, play-by-play, injuries & standings from ESPN ($0, no API key)
-nba-agent sync
+nba-agent serve --host 127.0.0.1 --port 8000
+```
 
-# Pre-bake your 90s morning briefing with neural audio (cached on disk)
+Open **http://127.0.0.1:8000**:
+1. On first launch, the server automatically syncs the last 5 days of real NBA games (including today's live/final slate) from ESPN into `data/nba_live.duckdb`.
+2. Click **`Escuchar resumen de hoy`** to hear the morning briefing in real neural Spanish/English audio (`edge-tts`, $0).
+3. Click **`Conectar IA`** in the top bar to connect **Gemini**, **Groq**, **OpenAI**, or **Ollama local** (click **`Cargar modelos de mi API`** to auto-discover every model on your key).
+4. Click **`Hablar con el agente`** for a hands-free voice call — tap the basketball orb or **`Interrumpir`** anytime for instant barge-in.
+5. Click any game card in the right sidebar to get an immediate spoken breakdown, or open **`Inspector`** to view the Latency Waterfall, Tool Calls, Grounding Verifier, Unit Economics, and Eval Ablations.
+
+### 3. CLI & Daily 07:00 AM Automation
+
+```bash
+# Sync live NBA games (including today) & pre-bake morning briefing audio
+nba-agent sync --audio
+
+# Generate or play cached morning briefing from terminal
 nba-agent briefing --lang es --audio
 
-# Interactive terminal chat with latency waterfall & grounding badges
+# Interactive terminal REPL with latency & grounding telemetry
 nba-agent chat --lang es
 
-# Print copy-paste Windows Task Scheduler / cron setup for 07:00 AM daily pre-bake
+# Print copy-paste Windows Task Scheduler (schtasks) / cron commands for 07:00 AM pre-bake
 nba-agent schedule-hint
 
-# Run automated tests (98 tests) & linter
+# Run automated test suite (99 tests), linter, and evals
 pytest -v
 ruff check src evals tests
+python -m evals.run_eval
 ```
 
 ---
 
-## Project Layout
+## Key Engineering Decisions
+
+| Challenge | Solution |
+| :--- | :--- |
+| **Voice latency on reasoning models** | Sentence-level streaming TTS + `reasoning_effort="low"` on Gemini thinking models + `<think>` block stripping + cached pre-baked morning briefing. |
+| **Gemini 3 / Helium tool-synthesis `400` errors** | Consolidated `system` instructions at index 0 and grounded tool outputs injected cleanly into the synthesis turn (avoiding synthetic `tool_calls` missing `thought_signature`), plus exponential backoff on transient `429/503`. |
+| **Whisper mangling NBA player names** | Dynamic Roster Biasing (`providers/stt.py`) injects last night's active DuckDB roster into Whisper's `prompt` parameter. |
+| **Mid-sentence user interruptions** | WebSocket `barge_in` cancels the active `asyncio.Event` task, clears queued browser audio, and truncates `SessionState` strictly to `spoken_sentences_completed`. |
+| **DuckDB lifecycle safety on Windows** | Thread-safe `RLock` + transparent `_ensure_open()` reconnection inside `NBAWarehouse`, plus isolated live (`nba_live.duckdb`) vs. pinned eval (`eval_snapshot.duckdb`) databases. |
+
+---
+
+## Repository Structure
 
 ```text
-ai-engineering-project/
-├── pyproject.toml
-├── .env.example
+nba-agent/
+├── pyproject.toml                  # Dependencies, CLI entrypoint, pytest & ruff config
+├── .env.example                    # $0 provider presets (Gemini, Groq, Ollama, OpenAI, Mock)
+├── .github/workflows/ci.yml        # Automated ruff + 99 pytest + 4-variant evals CI
 ├── data/
-│   ├── eval_snapshot.duckdb        # Pinned 28-game NBA snapshot (DuckDB)
-│   ├── eval_corpus.jsonl           # 12 recaps, injuries & tactical quotes
-│   └── eval_set.jsonl              # 37 bilingual multi-turn eval cases
+│   ├── eval_snapshot.duckdb        # Pinned 28-game snapshot for deterministic CI & evals
+│   ├── eval_corpus.jsonl           # 12 pinned recaps, injuries & tactical quotes
+│   └── eval_set.jsonl              # 37 bilingual multi-turn evaluation cases
 ├── src/nba_voice_agent/
-│   ├── config.py                   # Pydantic Settings ($0 presets)
-│   ├── schemas.py                  # Strict Pydantic domain, tool & trace contracts
-│   ├── warehouse.py                # DuckDB warehouse + SQL analytical views
+│   ├── config.py                   # Pydantic Settings (defaults: live DuckDB + Edge-TTS)
+│   ├── schemas.py                  # Strict Pydantic domain, tool, voice & trace contracts
+│   ├── warehouse.py                # Thread-safe self-healing DuckDB + SQL analytical views
 │   ├── ingest/
-│   │   ├── snapshot_builder.py     # Deterministic snapshot builder
-│   │   └── sync_nba.py             # Live ESPN NBA public JSON ETL
-│   ├── retrieval.py                # Hybrid RAG (BM25 + Dense/FastEmbed + RRF)
-│   ├── entities.py                 # Entity Resolver (teams, nicknames, coreference)
-│   ├── tools.py                    # 9 OpenAI-schema deterministic tools
-│   ├── verifier.py                 # Numeric Grounding Verifier + Voice Sanitizer
-│   ├── telemetry.py                # Trace store + latency waterfall + unit economics
+│   │   ├── sync_nba.py             # Same-day live ESPN NBA public JSON ETL
+│   │   └── snapshot_builder.py     # Deterministic eval snapshot builder
+│   ├── retrieval.py                # Hybrid RAG: BM25 + Dense/FastEmbed + RRF
+│   ├── entities.py                 # Deterministic NBA Entity Resolver & coreference
+│   ├── tools.py                    # 9 OpenAI-schema deterministic NBA analytics/RAG tools
+│   ├── verifier.py                 # Numeric Grounding Verifier + Voice Style Sanitizer
+│   ├── telemetry.py                # JSONL trace store, P50/P95 waterfall & unit economics
 │   ├── providers/
 │   │   ├── vad.py                  # RMS / Silero ONNX endpointing VAD
 │   │   ├── stt.py                  # Groq Whisper / faster-whisper + Roster Biasing
-│   │   ├── tts.py                  # edge-tts streaming / local / mock
-│   │   └── llm.py                  # OpenAI-compat (Groq/Gemini/Ollama) + Mock
-│   ├── agent.py                    # Streaming orchestrator + sentence chunking + barge-in
-│   ├── briefing.py                 # Cached 90s morning briefing generator
-│   ├── server.py                   # FastAPI REST + WebSocket streaming server
-│   └── cli.py                      # nba-agent CLI
-├── web/                            # Zero-build Broadcast Studio Web UI
-├── evals/                          # Deterministic metrics + 4-variant ablation runner
+│   │   ├── tts.py                  # edge-tts neural streaming / local / mock
+│   │   └── llm.py                  # OpenAI-compat streaming (Gemini/Groq/OpenAI/Ollama) + Mock
+│   ├── agent.py                    # Streaming voice orchestrator, chunker & barge-in state
+│   ├── briefing.py                 # Grounded 90s morning briefing generator + disk cache
+│   ├── server.py                   # FastAPI REST + WebSocket streaming voice server
+│   └── cli.py                      # `nba-agent` CLI
+├── web/                            # Zero-build Light HappyRobot-inspired Voice Studio UI
+├── evals/                          # Deterministic metrics & 4-variant ablation runner
 ├── reports/                        # Generated eval_summary.json & eval_report.md
-└── tests/                          # 98 automated unit, WebSocket & eval tests
+└── tests/                          # 99 unit, WebSocket, server & eval tests
 ```
+
+---
+
+## License
+
+MIT
