@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import threading
 import unicodedata
 from collections.abc import Iterable
 from pathlib import Path
@@ -213,8 +214,17 @@ class NBAWarehouse:
         self.db_path = Path(db_path) if not self.is_memory else Path(":memory:")
         if not self.is_memory and not self.read_only:
             self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.RLock()
         self._conn = duckdb.connect(str(db_path), read_only=read_only)
         self._closed = False
+
+    def _ensure_open(self) -> duckdb.DuckDBPyConnection:
+        """Guarantee an active DuckDB connection, transparently reopening file-backed DBs if closed."""
+        with self._lock:
+            if self._closed and not self.is_memory:
+                self._conn = duckdb.connect(str(self.db_path), read_only=self.read_only)
+                self._closed = False
+            return self._conn
 
     def __enter__(self) -> NBAWarehouse:
         return self
@@ -224,12 +234,13 @@ class NBAWarehouse:
 
     @property
     def conn(self) -> duckdb.DuckDBPyConnection:
-        return self._conn
+        return self._ensure_open()
 
     def close(self) -> None:
-        if not self._closed:
-            self._conn.close()
-            self._closed = True
+        with self._lock:
+            if not self._closed:
+                self._conn.close()
+                self._closed = True
 
     def init_schema(self) -> None:
         """Create core tables and analytical DuckDB SQL views."""
@@ -666,17 +677,19 @@ class NBAWarehouse:
     # ------------------------------------------------------------------
 
     def _fetchall_dicts(self, sql: str, params: list[Any] | None = None) -> list[dict[str, Any]]:
-        cur = self._conn.execute(sql, params or [])
-        cols = [desc[0] for desc in cur.description]
-        return [dict(zip(cols, row)) for row in cur.fetchall()]
+        with self._lock:
+            cur = self._ensure_open().execute(sql, params or [])
+            cols = [desc[0] for desc in cur.description]
+            return [dict(zip(cols, row)) for row in cur.fetchall()]
 
     def _fetchone_dict(self, sql: str, params: list[Any] | None = None) -> dict[str, Any] | None:
-        cur = self._conn.execute(sql, params or [])
-        row = cur.fetchone()
-        if row is None:
-            return None
-        cols = [desc[0] for desc in cur.description]
-        return dict(zip(cols, row))
+        with self._lock:
+            cur = self._ensure_open().execute(sql, params or [])
+            row = cur.fetchone()
+            if row is None:
+                return None
+            cols = [desc[0] for desc in cur.description]
+            return dict(zip(cols, row))
 
     def _resolve_game(
         self,
@@ -907,16 +920,18 @@ class NBAWarehouse:
     # ------------------------------------------------------------------
 
     def get_latest_game_date(self) -> str | None:
-        row = self._conn.execute("SELECT MAX(game_date) FROM games").fetchone()
-        return row[0] if row and row[0] is not None else None
+        with self._lock:
+            row = self._ensure_open().execute("SELECT MAX(game_date) FROM games").fetchone()
+            return row[0] if row and row[0] is not None else None
 
     def get_available_dates(self, limit: int = 7) -> list[str]:
         """Return distinct synced game dates ordered from newest to oldest."""
-        rows = self._conn.execute(
-            "SELECT DISTINCT game_date FROM games ORDER BY game_date DESC LIMIT ?",
-            [max(1, int(limit))],
-        ).fetchall()
-        return [str(r[0]) for r in rows if r and r[0] is not None]
+        with self._lock:
+            rows = self._ensure_open().execute(
+                "SELECT DISTINCT game_date FROM games ORDER BY game_date DESC LIMIT ?",
+                [max(1, int(limit))],
+            ).fetchall()
+            return [str(r[0]) for r in rows if r and r[0] is not None]
 
     def get_nightly_slate(self, game_date: str | None = None) -> list[GameSummary]:
         target_date = game_date or self.get_latest_game_date()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import time
@@ -414,19 +415,29 @@ class OpenAICompatLLMProvider:
             "messages": prepared_messages,
             "temperature": self.temperature,
         }
+        if self.name == "gemini" and any(
+            k in self.model.lower() for k in ("helium", "gemini-3", "gemini-2.5")
+        ):
+            payload["reasoning_effort"] = "low"
         if self.allow_tools and tools_schema:
             payload["tools"] = tools_schema
             payload["tool_choice"] = "auto"
 
         t0 = time.perf_counter()
+        data: dict[str, Any] = {}
         async with httpx.AsyncClient(timeout=self.timeout_s) as client:
-            response = await client.post(
-                f"{self.base_url}/chat/completions",
-                headers=self._headers(),
-                json=payload,
-            )
-            response.raise_for_status()
-            data = response.json()
+            for attempt in range(3):
+                response = await client.post(
+                    f"{self.base_url}/chat/completions",
+                    headers=self._headers(),
+                    json=payload,
+                )
+                if response.status_code in (429, 500, 502, 503, 504) and attempt < 2:
+                    await asyncio.sleep(0.7 * (2**attempt))
+                    continue
+                response.raise_for_status()
+                data = response.json()
+                break
         total_ms = (time.perf_counter() - t0) * 1000.0
 
         choices = data.get("choices") or []
@@ -487,56 +498,68 @@ class OpenAICompatLLMProvider:
         language: str = "es",
         resolved_entities: ResolvedEntities | None = None,
     ) -> AsyncIterator[str]:
-        prepared_messages = self._with_entity_hint(messages, resolved_entities)
+        base_messages = self._with_entity_hint(messages, resolved_entities)
 
         lang_rule = (
-            "Responde en español hablado natural, sin markdown ni listas ni tablas, "
-            "en máximo 85 palabras, usando exclusivamente los números verificados de las herramientas."
+            "Eres un presentador deportivo experto en NBA hablando por voz. "
+            "Responde en español hablado natural, ágil y directo, sin markdown, sin listas ni tablas, "
+            "en máximo 85 palabras, usando exclusivamente los números y hechos verificados de los datos de herramientas."
             if language == "es"
-            else "Respond in natural spoken English, with no markdown, bullets, or tables, "
-            "in at most 85 words, using only verified numbers from the tool outputs."
+            else "You are an expert NBA voice broadcaster. "
+            "Respond in natural, energetic spoken English, with no markdown, bullets, or tables, "
+            "in at most 85 words, using only verified numbers and facts from the tool outputs."
         )
-        prepared_messages.append({"role": "system", "content": lang_rule})
 
+        # Keep ALL system instructions consolidated at index 0 (required by Gemini / strict OpenAI-compat APIs)
+        system_parts: list[str] = []
+        convo_messages: list[dict[str, Any]] = []
+        for m in base_messages:
+            role = str(m.get("role") or "user")
+            content = str(m.get("content") or "")
+            if role == "system":
+                if content.strip():
+                    system_parts.append(content.strip())
+            elif role in ("user", "assistant") and content.strip():
+                convo_messages.append({"role": role, "content": content})
+
+        system_parts.append(lang_rule)
+        prepared_messages: list[dict[str, Any]] = [
+            {"role": "system", "content": "\n\n".join(system_parts)}
+        ]
+        prepared_messages.extend(convo_messages)
+
+        # Inject verified tool outputs into the latest user turn as structured grounded data.
+        # This avoids synthetic assistant tool_calls lacking Gemini 3/Helium thought_signatures (HTTP 400).
         if tool_results:
-            assistant_tool_calls = []
-            tool_messages = []
-            for idx, rec in enumerate(tool_results):
-                call_id = f"call_{idx}"
-                assistant_tool_calls.append(
-                    {
-                        "id": call_id,
-                        "type": "function",
-                        "function": {
-                            "name": rec.tool_name,
-                            "arguments": json.dumps(rec.arguments, ensure_ascii=False),
-                        },
-                    }
-                )
-                tool_messages.append(
-                    {
-                        "role": "tool",
-                        "tool_call_id": call_id,
-                        "name": rec.tool_name,
-                        "content": json.dumps(
-                            {
-                                "success": rec.success,
-                                "row_count": rec.row_count,
-                                "output": rec.output,
-                                "error": rec.error,
-                            },
-                            ensure_ascii=False,
-                        ),
-                    }
-                )
-            prepared_messages.append(
+            compact_tools = [
                 {
-                    "role": "assistant",
-                    "content": "",
-                    "tool_calls": assistant_tool_calls,
+                    "tool": rec.tool_name,
+                    "arguments": rec.arguments,
+                    "success": rec.success,
+                    "row_count": rec.row_count,
+                    "output": rec.output,
+                    "error": rec.error,
                 }
+                for rec in tool_results
+            ]
+            tool_json = json.dumps(compact_tools, ensure_ascii=False)
+            if len(tool_json) > 18000:
+                tool_json = tool_json[:18000] + "... [truncated]"
+
+            grounding_block = (
+                f"\n\n[DATOS VERIFICADOS DE HERRAMIENTAS NBA]\n{tool_json}\n"
+                "[Usa únicamente estas cifras y hechos para responder de forma natural por voz.]"
+                if language == "es"
+                else f"\n\n[VERIFIED NBA TOOL DATA]\n{tool_json}\n"
+                "[Use only these verified figures and facts to answer naturally for voice.]"
             )
-            prepared_messages.extend(tool_messages)
+            if prepared_messages and prepared_messages[-1]["role"] == "user":
+                prepared_messages[-1] = {
+                    "role": "user",
+                    "content": prepared_messages[-1]["content"] + grounding_block,
+                }
+            else:
+                prepared_messages.append({"role": "user", "content": grounding_block.strip()})
 
         payload: dict[str, Any] = {
             "model": self.model,
@@ -544,63 +567,72 @@ class OpenAICompatLLMProvider:
             "temperature": self.temperature,
             "stream": True,
         }
+        if self.name == "gemini" and any(
+            k in self.model.lower() for k in ("helium", "gemini-3", "gemini-2.5")
+        ):
+            payload["reasoning_effort"] = "low"
 
         in_think_block = False
         think_buffer = ""
         async with httpx.AsyncClient(timeout=self.timeout_s) as client:
-            async with client.stream(
-                "POST",
-                f"{self.base_url}/chat/completions",
-                headers=self._headers(),
-                json=payload,
-            ) as response:
-                response.raise_for_status()
-                async for raw_line in response.aiter_lines():
-                    line = raw_line.strip()
-                    if not line or line.startswith(":"):
+            for attempt in range(3):
+                async with client.stream(
+                    "POST",
+                    f"{self.base_url}/chat/completions",
+                    headers=self._headers(),
+                    json=payload,
+                ) as response:
+                    if response.status_code in (429, 500, 502, 503, 504) and attempt < 2:
+                        await asyncio.sleep(0.7 * (2**attempt))
                         continue
-                    if line.startswith("data:"):
-                        data_str = line[5:].strip()
-                    else:
-                        continue
-                    if data_str == "[DONE]":
-                        break
-                    try:
-                        chunk = json.loads(data_str)
-                    except json.JSONDecodeError:
-                        continue
-                    choices = chunk.get("choices") or []
-                    if not choices:
-                        continue
-                    delta = choices[0].get("delta") or {}
-                    text_delta = delta.get("content")
-                    if not text_delta:
-                        continue
-                    # Strip <think>...</think> blocks emitted by reasoning models (e.g. qwen3.5)
-                    think_buffer += str(text_delta)
-                    while True:
-                        if in_think_block:
-                            end_idx = think_buffer.find("</think>")
-                            if end_idx == -1:
-                                think_buffer = think_buffer[-12:]
-                                break
-                            think_buffer = think_buffer[end_idx + len("</think>") :]
-                            in_think_block = False
+                    response.raise_for_status()
+                    async for raw_line in response.aiter_lines():
+                        line = raw_line.strip()
+                        if not line or line.startswith(":"):
                             continue
-                        start_idx = think_buffer.find("<think>")
-                        if start_idx != -1:
-                            before = think_buffer[:start_idx]
-                            if before:
-                                yield before
-                            think_buffer = think_buffer[start_idx + len("<think>") :]
-                            in_think_block = True
+                        if line.startswith("data:"):
+                            data_str = line[5:].strip()
+                        else:
                             continue
-                        # Hold back potential partial "<think>" prefix at end of chunk
-                        safe_len = max(0, len(think_buffer) - 7)
-                        if safe_len > 0:
-                            yield think_buffer[:safe_len]
-                            think_buffer = think_buffer[safe_len:]
-                        break
+                        if data_str == "[DONE]":
+                            break
+                        try:
+                            chunk = json.loads(data_str)
+                        except json.JSONDecodeError:
+                            continue
+                        choices = chunk.get("choices") or []
+                        if not choices:
+                            continue
+                        delta = choices[0].get("delta") or {}
+                        text_delta = delta.get("content")
+                        if not text_delta:
+                            continue
+                        # Strip <think>...</think> blocks emitted by reasoning models (e.g. qwen3.5)
+                        think_buffer += str(text_delta)
+                        while True:
+                            if in_think_block:
+                                end_idx = think_buffer.find("</think>")
+                                if end_idx == -1:
+                                    think_buffer = think_buffer[-12:]
+                                    break
+                                think_buffer = think_buffer[end_idx + len("</think>") :]
+                                in_think_block = False
+                                continue
+                            start_idx = think_buffer.find("<think>")
+                            if start_idx != -1:
+                                before = think_buffer[:start_idx]
+                                if before:
+                                    yield before
+                                think_buffer = think_buffer[start_idx + len("<think>") :]
+                                in_think_block = True
+                                continue
+                            # Hold back potential partial "<think>" prefix at end of chunk
+                            safe_len = max(0, len(think_buffer) - 7)
+                            if safe_len > 0:
+                                yield think_buffer[:safe_len]
+                                think_buffer = think_buffer[safe_len:]
+                            break
+                break
         if not in_think_block and think_buffer:
             cleaned = think_buffer.replace("<think>", "").replace("</think>", "")
             if cleaned:

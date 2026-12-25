@@ -83,11 +83,12 @@ _ESPN_LOGO_CODE: dict[str, str] = {
 
 _PROVIDER_MODEL_PRESETS: dict[str, list[dict[str, str]]] = {
     "gemini": [
+        {"id": "gemini-helium", "label": "Gemini Helium (modelo avanzado)"},
         {"id": "gemini-3-flash-preview", "label": "Gemini 3 Flash (Preview · rápido)"},
-        {"id": "gemini-3-pro-preview", "label": "Gemini 3 Pro (Preview · razonamiento)"},
+        {"id": "gemini-3.1-pro-preview", "label": "Gemini 3.1 Pro (Preview · razonamiento)"},
+        {"id": "gemini-3.1-flash-lite-preview", "label": "Gemini 3.1 Flash-Lite (ultra-rápido)"},
         {"id": "gemini-2.5-pro", "label": "Gemini 2.5 Pro (alta precisión)"},
         {"id": "gemini-2.5-flash", "label": "Gemini 2.5 Flash (equilibrado)"},
-        {"id": "gemini-2.5-flash-lite", "label": "Gemini 2.5 Flash-Lite (ultra-rápido)"},
     ],
     "groq": [
         {"id": "llama-3.3-70b-versatile", "label": "Llama 3.3 70B Versatile (Gratis · ~150ms)"},
@@ -644,7 +645,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                 continue
                             raw_name = str(item.get("name", ""))
                             mid = raw_name.removeprefix("models/")
-                            if not mid or "embedding" in mid.lower() or "imagen" in mid.lower():
+                            if (
+                                not mid
+                                or "embedding" in mid.lower()
+                                or "imagen" in mid.lower()
+                                or "-tts" in mid.lower()
+                                or "-image" in mid.lower()
+                            ):
                                 continue
                             display = str(item.get("displayName") or mid)
                             discovered.append({"id": mid, "label": f"{display} ({mid})"})
