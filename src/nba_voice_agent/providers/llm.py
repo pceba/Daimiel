@@ -88,13 +88,8 @@ _OFF_TOPIC_PATTERNS: tuple[str, ...] = (
     r"\breceta\b",
 )
 
-# Future date / prediction / betting triggers
-_FUTURE_OR_PREDICTION_PATTERNS: tuple[str, ...] = (
-    r"\bmanana\b",
-    r"\btomorrow\b",
-    r"\bproxima semana\b",
-    r"\bsemana que viene\b",
-    r"\bnext week\b",
+# Prediction, betting, and far-future year triggers (always abstain)
+_PREDICTION_OR_BETTING_PATTERNS: tuple[str, ...] = (
     r"\bproximo ano\b",
     r"\bnext year\b",
     r"\bquien va a ganar\b",
@@ -114,6 +109,137 @@ _FUTURE_OR_PREDICTION_PATTERNS: tuple[str, ...] = (
     r"\b202[7-9]\b",
     r"\b203\d\b",
 )
+
+# Near-future temporal words that abstain UNLESS the user is asking for the upcoming schedule
+_FUTURE_NON_SCHEDULE_PATTERNS: tuple[str, ...] = (
+    r"\bmanana\b",
+    r"\btomorrow\b",
+    r"\bproxima semana\b",
+    r"\bsemana que viene\b",
+    r"\bnext week\b",
+)
+
+# Combined legacy constant preserved for backward compatibility
+_FUTURE_OR_PREDICTION_PATTERNS: tuple[str, ...] = (
+    _FUTURE_NON_SCHEDULE_PATTERNS + _PREDICTION_OR_BETTING_PATTERNS
+)
+
+# Schedule / upcoming-games intent patterns (never override prediction/betting guards)
+_SCHEDULE_INTENT_PATTERNS: tuple[str, ...] = (
+    r"\bcuando juega\b",
+    r"\bcuando juegan\b",
+    r"\bproximo partido\b",
+    r"\bproximos partidos\b",
+    r"\bque partidos hay\b",
+    r"\bpartidos hay manana\b",
+    r"\bpartidos de manana\b",
+    r"\bpartidos para manana\b",
+    r"\bpartidos de hoy\b",
+    r"\bcalendario\b",
+    r"\bhorario\b",
+    r"\bhorarios\b",
+    r"\bschedule\b",
+    r"\bupcoming games?\b",
+    r"\bupcoming schedule\b",
+    r"\bnext games?\b",
+    r"\bwhen do\b.*\bplay\b",
+    r"\bwhen does\b.*\bplay\b",
+    r"\bwhat games are\b",
+    r"\bgames tomorrow\b",
+    r"\bgames tonight\b",
+    r"\bcontra quien juega\b",
+    r"\bcontra quien juegan\b",
+    r"\bwho do\b.*\bplay next\b",
+    r"\bwho does\b.*\bplay next\b",
+)
+
+# Season statistical leader intent patterns
+_SEASON_LEADER_PATTERNS: tuple[str, ...] = (
+    r"\blideres\b",
+    r"\blider en\b",
+    r"\bmaximo anotador\b",
+    r"\bmaximos anotadores\b",
+    r"\bmaximo reboteador\b",
+    r"\bmaximo asistente\b",
+    r"\bquien promedia mas\b",
+    r"\bquien lleva mas\b",
+    r"\bquien mete mas\b",
+    r"\bquien lidera\b",
+    r"\bseason leaders?\b",
+    r"\bleague leaders?\b",
+    r"\bscoring leaders?\b",
+    r"\btop scorers?\b",
+    r"\brebounding leaders?\b",
+    r"\bassists? leaders?\b",
+    r"\bblocks? leaders?\b",
+    r"\bsteals? leaders?\b",
+    r"\bthree[\s-]point(?:er)?s? leaders?\b",
+    r"\b3[\s-]?pt leaders?\b",
+    r"\bwho leads the (?:nba|league)\b",
+    r"\bwho averages the most\b",
+)
+
+_STAT_LEADER_SIGNAL_TERMS: tuple[str, ...] = (
+    "punto",
+    "anotador",
+    "scorer",
+    "scoring",
+    "rebote",
+    "rebound",
+    "asistencia",
+    "asistente",
+    "assist",
+    "triple",
+    "three",
+    "3pt",
+    "tapon",
+    "block",
+    "robo",
+    "steal",
+    "promedia",
+    "average",
+    "season leader",
+    "league leader",
+    "top scorer",
+    "temporada",
+    "per",
+)
+
+
+def _is_schedule_query(norm_text: str) -> bool:
+    return any(re.search(pat, norm_text) for pat in _SCHEDULE_INTENT_PATTERNS)
+
+
+def _is_season_leaders_query(norm_text: str) -> bool:
+    if not any(re.search(pat, norm_text) for pat in _SEASON_LEADER_PATTERNS):
+        return False
+    # Keep conference standings queries ("quién lidera el Este") routed to get_standings
+    is_conf_standing = bool(
+        re.search(r"\b(conferencia|conference|clasificacion|standings|este|oeste|east|west)\b", norm_text)
+    )
+    has_stat_signal = any(term in norm_text for term in _STAT_LEADER_SIGNAL_TERMS)
+    if is_conf_standing and not has_stat_signal:
+        return False
+    return True
+
+
+def _infer_leader_category(norm_text: str) -> str:
+    has_pct = any(k in norm_text for k in ("porcentaje", "pct", "%", "percentage"))
+    if any(k in norm_text for k in ("triple", "three", "3pt", "3pm", "3-point", "tiros de tres", "tiros de 3")):
+        return "fg3_pct" if has_pct else "three_pointers"
+    if has_pct and any(k in norm_text for k in ("tiro de campo", "tiros de campo", "field goal", "fg")):
+        return "fg_pct"
+    if any(k in norm_text for k in ("rebote", "rebound", "reboteador")):
+        return "rebounds"
+    if any(k in norm_text for k in ("asistencia", "asistente", "assist")):
+        return "assists"
+    if any(k in norm_text for k in ("tapon", "tapones", "block")):
+        return "blocks"
+    if any(k in norm_text for k in ("robo", "robos", "steal")):
+        return "steals"
+    if re.search(r"\bper\b", norm_text) or "player efficiency" in norm_text:
+        return "per"
+    return "points"
 
 
 class PlannedToolCall(BaseModel):
@@ -259,7 +385,9 @@ def _bind_tool_args(
         ("game_id", ("game_id",)),
         ("query", ("query", "q", "search_query")),
         ("conference", ("conference", "conf")),
-        ("doc_type", ("doc_type", "category")),
+        ("doc_type", ("doc_type",)),
+        ("category", ("category", "stat")),
+        ("days_ahead", ("days_ahead", "days")),
         ("last_n", ("last_n", "limit", "num_games", "n_games", "games")),
         ("top_k", ("top_k", "limit", "top_n", "max_results")),
     ]
@@ -677,8 +805,8 @@ class MockLLMProvider:
                     "así que no puedo responder preguntas de otros deportes o temas."
                 )
 
-        # 3. Future dates / predictions / betting
-        for pattern in _FUTURE_OR_PREDICTION_PATTERNS:
+        # 3. Predictions / betting / far-future traps (ALWAYS abstain, even with schedule words)
+        for pattern in _PREDICTION_OR_BETTING_PATTERNS:
             if re.search(pattern, norm_text):
                 if language == "en":
                     return (
@@ -689,6 +817,20 @@ class MockLLMProvider:
                     "Solo informo sobre partidos ya disputados y verificados de la NBA, "
                     "así que no puedo hacer pronósticos ni predecir resultados futuros."
                 )
+
+        # 4. Near-future dates (e.g. "tomorrow"/"mañana") abstain unless asking for the schedule
+        if not _is_schedule_query(norm_text):
+            for pattern in _FUTURE_NON_SCHEDULE_PATTERNS:
+                if re.search(pattern, norm_text):
+                    if language == "en":
+                        return (
+                            "I only report verified completed NBA games and cannot predict "
+                            "future matchups or betting outcomes."
+                        )
+                    return (
+                        "Solo informo sobre partidos ya disputados y verificados de la NBA, "
+                        "así que no puedo hacer pronósticos ni predecir resultados futuros."
+                    )
 
         return None
 
@@ -871,6 +1013,8 @@ class MockLLMProvider:
         is_standings = any(k in norm for k in standings_kw)
         is_analytics = any(k in norm for k in analytics_kw)
         is_four_factors_game = any(k in norm for k in four_factors_game_kw)
+        is_schedule = _is_schedule_query(norm)
+        is_season_leaders = _is_season_leaders_query(norm)
 
         # Priority-ordered routing
         if is_injury_news and not is_clutch and not is_compare:
@@ -910,6 +1054,22 @@ class MockLLMProvider:
                 {
                     "player_a": players[0],
                     "player_b": players[1],
+                },
+            )
+        elif is_schedule:
+            add_call(
+                "get_upcoming_schedule",
+                {
+                    "team": teams[0] if teams else None,
+                    "days_ahead": 3,
+                },
+            )
+        elif is_season_leaders:
+            add_call(
+                "get_season_leaders",
+                {
+                    "category": _infer_leader_category(norm),
+                    "top_k": 5,
                 },
             )
         elif is_standings and not players:
@@ -1033,6 +1193,20 @@ class MockLLMProvider:
             if text:
                 parts.append(text)
 
+        if "get_season_leaders" in by_name:
+            text = self._render_season_leaders(
+                by_name["get_season_leaders"].output, language
+            )
+            if text:
+                parts.append(text)
+
+        if "get_upcoming_schedule" in by_name:
+            text = self._render_upcoming_schedule(
+                by_name["get_upcoming_schedule"].output, language
+            )
+            if text:
+                parts.append(text)
+
         if "get_game_box_score" in by_name and (
             "get_player_recent_form" not in by_name or not parts
         ):
@@ -1086,6 +1260,7 @@ class MockLLMProvider:
         for key in (
             "storylines",
             "games",
+            "leaders",
             "players",
             "events",
             "plays",
@@ -1510,6 +1685,129 @@ class MockLLMProvider:
         if language == "en":
             return f"At the top of the standings are {', '.join(entries)}."
         return f"En lo más alto de la clasificación están {', '.join(entries)}."
+
+    def _render_season_leaders(self, output: dict[str, Any], language: str) -> str:
+        leaders = output.get("leaders") or []
+        if not isinstance(leaders, list) or not leaders:
+            return ""
+
+        category = str(output.get("category") or "points").lower()
+        cat_labels_es = {
+            "points": "puntos por partido",
+            "rebounds": "rebotes por partido",
+            "assists": "asistencias por partido",
+            "three_pointers": "triples por partido",
+            "blocks": "tapones por partido",
+            "steals": "robos por partido",
+            "fg_pct": "porcentaje de tiros de campo",
+            "fg3_pct": "porcentaje de triples",
+            "per": "eficiencia PER",
+        }
+        cat_labels_en = {
+            "points": "points per game",
+            "rebounds": "rebounds per game",
+            "assists": "assists per game",
+            "three_pointers": "three-pointers per game",
+            "blocks": "blocks per game",
+            "steals": "steals per game",
+            "fg_pct": "field goal percentage",
+            "fg3_pct": "three-point percentage",
+            "per": "PER",
+        }
+        label = (cat_labels_en if language == "en" else cat_labels_es).get(
+            category, category.replace("_", " ")
+        )
+
+        top = [item for item in leaders[:3] if isinstance(item, dict)]
+        if not top:
+            return ""
+
+        def _fmt_entry(item: dict[str, Any]) -> str:
+            name = str(item.get("player_name") or "").strip()
+            team = str(item.get("team") or "").strip()
+            val = str(item.get("display_value") or _fmt_num(item.get("stat_value"))).strip()
+            if language == "en":
+                team_part = f" of {team}" if team else ""
+                return f"{name}{team_part} at {val}"
+            team_part = f" de {team}" if team else ""
+            return f"{name}{team_part} con {val}"
+
+        entries = [_fmt_entry(item) for item in top]
+        if language == "en":
+            if len(entries) == 1:
+                return f"Leading the NBA in {label} this season is {entries[0]}."
+            if len(entries) == 2:
+                return f"Leading the NBA in {label} this season is {entries[0]}, followed by {entries[1]}."
+            return (
+                f"Leading the NBA in {label} this season is {entries[0]}, "
+                f"followed by {entries[1]} and {entries[2]}."
+            )
+
+        if len(entries) == 1:
+            return f"En {label} esta temporada lidera {entries[0]}."
+        if len(entries) == 2:
+            return f"En {label} esta temporada lidera {entries[0]}, seguido por {entries[1]}."
+        return (
+            f"En {label} esta temporada lidera {entries[0]}, "
+            f"seguido por {entries[1]} y {entries[2]}."
+        )
+
+    def _render_upcoming_schedule(self, output: dict[str, Any], language: str) -> str:
+        games = output.get("games") or []
+        if not isinstance(games, list) or not games:
+            return ""
+
+        team = str(output.get("team") or "").strip()
+        top_games = [g for g in games[:3] if isinstance(g, dict)]
+        if not top_games:
+            return ""
+
+        def _fmt_game(g: dict[str, Any], include_details: bool = True) -> str:
+            away = str(g.get("away_team_name") or g.get("away_team") or "").strip()
+            home = str(g.get("home_team_name") or g.get("home_team") or "").strip()
+            g_date = str(g.get("game_date") or "").strip()
+            tipoff = str(g.get("tipoff_label") or "").strip()
+            broadcast = str(g.get("broadcast") or "").strip()
+            if language == "en":
+                s = f"{away} at {home}"
+                if g_date:
+                    s += f" on {g_date}"
+                if include_details and tipoff:
+                    s += f" ({tipoff})"
+                if include_details and broadcast:
+                    s += f" on {broadcast}"
+                return s
+            s = f"{away} ante {home}"
+            if g_date:
+                s += f" el {g_date}"
+            if include_details and tipoff:
+                s += f" ({tipoff})"
+            if include_details and broadcast:
+                s += f" por {broadcast}"
+            return s
+
+        if team:
+            first_str = _fmt_game(top_games[0], include_details=True)
+            if len(top_games) >= 2:
+                second_str = _fmt_game(top_games[1], include_details=False)
+                if language == "en":
+                    return f"Next up for {team} is {first_str}, followed by {second_str}."
+                return f"El próximo partido de {team} es {first_str}, y después jugarán {second_str}."
+            if language == "en":
+                return f"Next up for {team} is {first_str}."
+            return f"El próximo partido de {team} es {first_str}."
+
+        matchups = [_fmt_game(g, include_details=(idx == 0)) for idx, g in enumerate(top_games)]
+        if language == "en":
+            if len(matchups) == 1:
+                return f"Coming up on the NBA schedule is {matchups[0]}."
+            joined = ", ".join(matchups[:-1]) + f", and {matchups[-1]}"
+            return f"Coming up on the NBA schedule: {joined}."
+
+        if len(matchups) == 1:
+            return f"En el próximo calendario de la NBA destaca {matchups[0]}."
+        joined = ", ".join(matchups[:-1]) + f" y {matchups[-1]}"
+        return f"En el próximo calendario de la NBA destacan {joined}."
 
     def _render_clutch(self, output: dict[str, Any], language: str) -> str:
         events = output.get("events") or output.get("plays") or []

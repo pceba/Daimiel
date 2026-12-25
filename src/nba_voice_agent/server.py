@@ -33,14 +33,15 @@ from nba_voice_agent.config import PROJECT_ROOT, Settings, get_settings
 from nba_voice_agent.entities import NBAEntityResolver
 from nba_voice_agent.ingest.snapshot_builder import build_eval_snapshot
 from nba_voice_agent.ingest.sync_nba import sync_nba_data
+from nba_voice_agent.profile_store import UserProfileStore
 from nba_voice_agent.providers.llm import create_llm_provider
 from nba_voice_agent.providers.stt import create_stt_provider
-from nba_voice_agent.providers.tts import create_tts_provider
+from nba_voice_agent.providers.tts import VOICE_CATALOG, create_tts_provider
 from nba_voice_agent.retrieval import HybridRetriever
-from nba_voice_agent.schemas import TurnResponse
+from nba_voice_agent.schemas import TurnResponse, UserProfile
 from nba_voice_agent.telemetry import TelemetryStore, summarize_latencies
 from nba_voice_agent.tools import NBAToolbox
-from nba_voice_agent.warehouse import NBAWarehouse
+from nba_voice_agent.warehouse import NBAWarehouse, normalize_leader_category
 
 logger = logging.getLogger(__name__)
 
@@ -132,9 +133,25 @@ class ProviderConfigRequest(BaseModel):
     api_key: str | None = None
     model: str | None = None
     stt_provider: Literal["mock", "groq", "faster_whisper"] | None = None
-    tts_provider: Literal["mock", "edge", "local"] | None = None
+    tts_provider: Literal["mock", "edge", "gemini", "local"] | None = None
+    tts_voice: str | None = None
     ollama_base_url: str | None = None
     persist_env: bool = True
+
+
+class ProfileUpdateRequest(BaseModel):
+    favorite_teams: list[str] | None = None
+    watchlist_players: list[str] | None = None
+    briefing_tone: Literal["express", "radio", "analytic"] | None = None
+    language: Literal["es", "en"] | None = None
+
+
+class ChapterBriefingRequest(BaseModel):
+    chapter_id: Literal["favorites", "top_game", "watchlist", "around_league"]
+    date: str | None = None
+    language: Literal["es", "en"] | None = None
+    tone: Literal["express", "radio", "analytic"] | None = None
+    with_audio: bool = True
 
 
 # ---------------------------------------------------------------------------
@@ -268,6 +285,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     active_settings = settings.model_copy(deep=True) if settings is not None else get_settings()
     _bootstrap_if_missing(active_settings)
 
+    profile_store = UserProfileStore(active_settings.profile_path)
+    if active_settings.profile_path.is_file():
+        persisted_profile = profile_store.load(active_settings)
+        active_settings.favorite_teams = list(persisted_profile.favorite_teams)
+        active_settings.watchlist_players = list(persisted_profile.watchlist_players)
+        active_settings.briefing_tone = persisted_profile.briefing_tone
+        active_settings.language = persisted_profile.language
+
     warehouse = NBAWarehouse(db_path=active_settings.db_path, read_only=True)
     retriever = HybridRetriever.from_jsonl(active_settings.corpus_path)
     telemetry = TelemetryStore(active_settings.trace_path)
@@ -313,6 +338,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     fastapi_app.state.settings = active_settings
+    fastapi_app.state.profile_store = profile_store
     fastapi_app.state.warehouse = warehouse
     fastapi_app.state.retriever = retriever
     fastapi_app.state.telemetry = telemetry
@@ -337,8 +363,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "model": _active_model_name(st),
                 "stt": st.stt_provider,
                 "tts": st.tts_provider,
+                "tts_voice": st.active_tts_voice,
             },
             "favorite_teams": list(st.favorite_teams),
+            "watchlist_players": list(st.watchlist_players),
+            "briefing_tone": st.briefing_tone,
             "language": st.language,
         }
 
@@ -365,17 +394,102 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             gd["tags"] = st_item.tags if st_item else []
             enriched_games.append(gd)
 
+        upcoming_rows = wh.get_upcoming_schedule(days_ahead=3)
+        enriched_upcoming: list[dict[str, Any]] = []
+        for u in upcoming_rows:
+            ud = u.model_dump()
+            ud["home_logo"] = _team_logo_url(u.home_team)
+            ud["away_logo"] = _team_logo_url(u.away_team)
+            enriched_upcoming.append(ud)
+
         return {
             "date": target_date,
             "available_dates": available_dates,
             "games": enriched_games,
             "storylines": [s.model_dump() for s in storylines],
+            "upcoming": enriched_upcoming,
         }
+
+    @fastapi_app.get("/api/standings")
+    async def get_standings() -> dict[str, Any]:
+        wh: NBAWarehouse = fastapi_app.state.warehouse
+        east = [
+            {**t.model_dump(), "logo": _team_logo_url(t.team)}
+            for t in wh.get_standings(conference="East")
+        ]
+        west = [
+            {**t.model_dump(), "logo": _team_logo_url(t.team)}
+            for t in wh.get_standings(conference="West")
+        ]
+        return {"east": east, "west": west}
+
+    @fastapi_app.get("/api/leaders")
+    async def get_leaders(
+        category: str = Query(default="points"),
+        top_k: int = Query(default=10, ge=1, le=25),
+    ) -> dict[str, Any]:
+        wh: NBAWarehouse = fastapi_app.state.warehouse
+        norm_cat = normalize_leader_category(category)
+        leaders = [
+            {**item.model_dump(), "team_logo": _team_logo_url(item.team)}
+            for item in wh.get_season_leaders(category=norm_cat, top_k=top_k)
+        ]
+        return {
+            "category": norm_cat,
+            "categories": [
+                "points",
+                "rebounds",
+                "assists",
+                "three_pointers",
+                "blocks",
+                "steals",
+                "fg_pct",
+                "fg3_pct",
+                "per",
+            ],
+            "leaders": leaders,
+        }
+
+    @fastapi_app.get("/api/profile")
+    async def get_profile() -> dict[str, Any]:
+        st: Settings = fastapi_app.state.settings
+        return UserProfile(
+            favorite_teams=list(st.favorite_teams),
+            watchlist_players=list(st.watchlist_players),
+            briefing_tone=st.briefing_tone,
+            language=st.language,
+        ).model_dump()
+
+    @fastapi_app.post("/api/profile")
+    async def update_profile(req: ProfileUpdateRequest) -> dict[str, Any]:
+        st: Settings = fastapi_app.state.settings
+        store: UserProfileStore = fastapi_app.state.profile_store
+        updates: dict[str, Any] = {}
+        if req.favorite_teams is not None:
+            updates["favorite_teams"] = req.favorite_teams
+        if req.watchlist_players is not None:
+            updates["watchlist_players"] = req.watchlist_players
+        if req.briefing_tone is not None:
+            updates["briefing_tone"] = req.briefing_tone
+        if req.language is not None:
+            updates["language"] = req.language
+
+        saved = store.update(default_settings=st, **updates)
+        st.favorite_teams = list(saved.favorite_teams)
+        st.watchlist_players = list(saved.watchlist_players)
+        st.briefing_tone = saved.briefing_tone
+        st.language = saved.language
+        return saved.model_dump()
+
+    @fastapi_app.get("/api/config/voices")
+    async def get_voices() -> dict[str, Any]:
+        return {"voices": VOICE_CATALOG}
 
     @fastapi_app.get("/api/briefing")
     async def get_briefing(
         date: str | None = Query(default=None),
         language: str | None = Query(default=None),
+        tone: Literal["express", "radio", "analytic"] | None = Query(default=None),
         with_audio: bool = Query(default=True),
         refresh: bool = Query(default=False),
     ) -> dict[str, Any]:
@@ -384,12 +498,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         target_date = date.strip() if date and date.strip() else None
         resolved_lang = _normalize_language(language, default=st.language) or st.language
+        resolved_tone = tone or st.briefing_tone
 
         t0 = time.perf_counter()
         briefing, was_cached = await svc.generate_briefing(
             game_date=target_date,
             language=resolved_lang,
             favorite_teams=list(st.favorite_teams),
+            watchlist_players=list(st.watchlist_players),
+            tone=resolved_tone,
             with_audio=with_audio,
             force_refresh=refresh,
         )
@@ -411,6 +528,49 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "audio_mime": audio_mime,
             "cached": was_cached,
             "load_ms": round(elapsed_ms, 2),
+        }
+
+    @fastapi_app.post("/api/briefing/chapter")
+    async def play_briefing_chapter(req: ChapterBriefingRequest) -> dict[str, Any]:
+        st: Settings = fastapi_app.state.settings
+        svc: MorningBriefingService = fastapi_app.state.briefing_service
+
+        target_date = req.date.strip() if req.date and req.date.strip() else None
+        resolved_lang = _normalize_language(req.language, default=st.language) or st.language
+        resolved_tone = req.tone or st.briefing_tone
+
+        briefing, _ = await svc.generate_briefing(
+            game_date=target_date,
+            language=resolved_lang,
+            favorite_teams=list(st.favorite_teams),
+            watchlist_players=list(st.watchlist_players),
+            tone=resolved_tone,
+            with_audio=False,
+            force_refresh=False,
+        )
+        chapter = next(
+            (c for c in briefing.chapters if c.chapter_id == req.chapter_id),
+            None,
+        )
+        if chapter is None:
+            raise HTTPException(
+                status_code=404, detail=f"Briefing chapter {req.chapter_id!r} not found."
+            )
+
+        audio_b64: str | None = None
+        audio_mime: str | None = None
+        if req.with_audio:
+            raw_bytes, mime = await svc.synthesize_chapter_audio(
+                chapter, language=resolved_lang
+            )
+            if raw_bytes:
+                audio_b64 = base64.b64encode(raw_bytes).decode("ascii")
+                audio_mime = mime
+
+        return {
+            "chapter": chapter.model_dump(),
+            "audio_b64": audio_b64,
+            "audio_mime": audio_mime,
         }
 
     @fastapi_app.post("/api/chat", response_model=TurnResponse)
@@ -596,6 +756,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if req.tts_provider is not None:
             st.tts_provider = req.tts_provider
             env_updates["NBA_AGENT_TTS_PROVIDER"] = req.tts_provider
+        if req.tts_voice and req.tts_voice.strip():
+            chosen_voice = req.tts_voice.strip()
+            if st.tts_provider == "gemini":
+                st.gemini_tts_voice = chosen_voice
+                env_updates["NBA_AGENT_GEMINI_TTS_VOICE"] = chosen_voice
+            else:
+                st.tts_voice_es = chosen_voice
+                st.tts_voice_en = chosen_voice
+                env_updates["NBA_AGENT_TTS_VOICE_ES"] = chosen_voice
+                env_updates["NBA_AGENT_TTS_VOICE_EN"] = chosen_voice
 
         ag: NBAVoiceAgent = fastapi_app.state.agent
         ag.llm_provider = create_llm_provider(st)
@@ -617,6 +787,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "model": _active_model_name(st),
                 "stt": st.stt_provider,
                 "tts": st.tts_provider,
+                "tts_voice": st.active_tts_voice,
             },
         }
 

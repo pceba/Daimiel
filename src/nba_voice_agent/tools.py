@@ -60,6 +60,57 @@ def _coerce_str(value: Any) -> str | None:
     return cleaned if cleaned else None
 
 
+_LEADER_CATEGORY_ALIASES: dict[str, str] = {
+    "points": "points",
+    "point": "points",
+    "pts": "points",
+    "ppg": "points",
+    "scoring": "points",
+    "scorers": "points",
+    "puntos": "points",
+    "anotacion": "points",
+    "rebounds": "rebounds",
+    "rebound": "rebounds",
+    "reb": "rebounds",
+    "rpg": "rebounds",
+    "rebotes": "rebounds",
+    "assists": "assists",
+    "assist": "assists",
+    "ast": "assists",
+    "apg": "assists",
+    "asistencias": "assists",
+    "steals": "steals",
+    "steal": "steals",
+    "stl": "steals",
+    "spg": "steals",
+    "robos": "steals",
+    "blocks": "blocks",
+    "block": "blocks",
+    "blk": "blocks",
+    "bpg": "blocks",
+    "tapones": "blocks",
+    "three_pointers": "three_pointers",
+    "threes": "three_pointers",
+    "3pm": "three_pointers",
+    "3pt": "three_pointers",
+    "fg3m": "three_pointers",
+    "triples": "three_pointers",
+    "fg_pct": "fg_pct",
+    "fg%": "fg_pct",
+    "fg3_pct": "fg3_pct",
+    "3p%": "fg3_pct",
+    "per": "per",
+}
+
+
+def _normalize_leader_category(value: Any) -> str:
+    raw = _coerce_str(value)
+    if not raw:
+        return "points"
+    key = raw.lower().replace("-", "_").replace(" ", "_")
+    return _LEADER_CATEGORY_ALIASES.get(key, key)
+
+
 def _coerce_str_list(value: Any) -> list[str] | None:
     if value is None:
         return None
@@ -286,6 +337,70 @@ class NBAToolbox:
                                 "enum": ["East", "West"],
                                 "description": "Optional conference filter (East or West).",
                             }
+                        },
+                        "required": [],
+                    },
+                },
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "get_season_leaders",
+                    "description": (
+                        "Return NBA season statistical leaders for a category such as "
+                        "points, rebounds, assists, steals, blocks, three_pointers, fg_pct, fg3_pct, or per."
+                    ),
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "category": {
+                                "type": "string",
+                                "enum": [
+                                    "points",
+                                    "rebounds",
+                                    "assists",
+                                    "steals",
+                                    "blocks",
+                                    "three_pointers",
+                                    "fg_pct",
+                                    "fg3_pct",
+                                    "per",
+                                ],
+                                "description": "Statistical category (default points).",
+                                "default": "points",
+                            },
+                            "top_k": {
+                                "type": "integer",
+                                "description": "Maximum number of leaders to return (default 8).",
+                                "default": 8,
+                            },
+                        },
+                        "required": [],
+                    },
+                },
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "get_upcoming_schedule",
+                    "description": (
+                        "Return upcoming scheduled NBA games over the next few days, "
+                        "optionally filtered by team."
+                    ),
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "team": {
+                                "type": "string",
+                                "description": (
+                                    "Optional team abbreviation, city, or nickname (e.g. LAL, Lakers)."
+                                ),
+                            },
+                            "days_ahead": {
+                                "type": "integer",
+                                "description": "Number of upcoming days to inspect (default 3).",
+                                "default": 3,
+                            },
                         },
                         "required": [],
                     },
@@ -539,6 +654,55 @@ class NBAToolbox:
                     "standings": [t.model_dump() for t in standings],
                 },
                 len(standings),
+                norm_args,
+            )
+
+        if tool_name == "get_season_leaders":
+            category = _normalize_leader_category(args.get("category") or args.get("stat"))
+            top_k = _coerce_int(args.get("top_k") or args.get("limit"), default=8, maximum=25)
+            norm_args = {"category": category, "top_k": top_k}
+            fn = getattr(self.warehouse, "get_season_leaders", None)
+            leaders = fn(category=category, top_k=top_k) if callable(fn) else []
+            serialized = [
+                item.model_dump() if hasattr(item, "model_dump") else dict(item)
+                for item in (leaders or [])
+            ]
+            return (
+                {
+                    "found": len(serialized) > 0,
+                    "category": category,
+                    "leaders": serialized,
+                },
+                len(serialized),
+                norm_args,
+            )
+
+        if tool_name == "get_upcoming_schedule":
+            raw_team = _coerce_str(args.get("team") or args.get("team_abbr") or args.get("team_code"))
+            team_code = normalize_team_code(raw_team) if raw_team else None
+            days_ahead = _coerce_int(
+                args.get("days_ahead") or args.get("days"),
+                default=3,
+                minimum=1,
+                maximum=14,
+            )
+            norm_args = {"days_ahead": days_ahead}
+            if team_code:
+                norm_args["team"] = team_code
+            fn = getattr(self.warehouse, "get_upcoming_schedule", None)
+            games = fn(team=team_code, days_ahead=days_ahead) if callable(fn) else []
+            serialized = [
+                g.model_dump() if hasattr(g, "model_dump") else dict(g)
+                for g in (games or [])
+            ]
+            return (
+                {
+                    "found": len(serialized) > 0,
+                    "team": team_code,
+                    "days_ahead": days_ahead,
+                    "games": serialized,
+                },
+                len(serialized),
                 norm_args,
             )
 

@@ -234,8 +234,8 @@ def test_openai_tool_schemas_with_and_without_rag(toolbox: NBAToolbox) -> None:
     all_schemas = toolbox.get_openai_tool_schemas(include_rag=True)
     no_rag_schemas = toolbox.get_openai_tool_schemas(include_rag=False)
 
-    assert len(all_schemas) == 9
-    assert len(no_rag_schemas) == 8
+    assert len(all_schemas) == 11
+    assert len(no_rag_schemas) == 10
 
     names = [s["function"]["name"] for s in all_schemas]
     assert len(names) == len(set(names))
@@ -262,6 +262,8 @@ def test_openai_tool_schemas_with_and_without_rag(toolbox: NBAToolbox) -> None:
         ("get_clutch_play_by_play", {"team": "OKC"}),
         ("rank_storylines", {"favorite_teams": ["BOS"], "top_k": 5}),
         ("get_standings", {"conference": "East"}),
+        ("get_season_leaders", {"category": "points", "top_k": 5}),
+        ("get_upcoming_schedule", {"days_ahead": 3}),
         ("search_nba_context", {"query": "Joel Embiid knee injury", "top_k": 3}),
     ],
 )

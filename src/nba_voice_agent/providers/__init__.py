@@ -21,13 +21,17 @@ from nba_voice_agent.providers.stt import (
     create_stt_provider,
 )
 from nba_voice_agent.providers.tts import (
+    VOICE_CATALOG,
     EdgeTTSProvider,
+    GeminiTTSProvider,
     LocalTTSProvider,
     MockTTSProvider,
     TTSChunk,
     TTSProvider,
     build_minimal_wav,
     create_tts_provider,
+    normalize_for_nba_speech,
+    pcm_to_wav,
 )
 from nba_voice_agent.providers.vad import (
     VADConfig,
@@ -43,6 +47,7 @@ __all__ = [
     "FasterWhisperSTTProvider",
     "GEMINI_OPENAI_BASE_URL",
     "GROQ_OPENAI_BASE_URL",
+    "GeminiTTSProvider",
     "GroqWhisperSTTProvider",
     "LLMPlanResult",
     "LLMProvider",
@@ -58,6 +63,7 @@ __all__ = [
     "TTSProvider",
     "VADConfig",
     "VADEvent",
+    "VOICE_CATALOG",
     "VoiceActivityDetector",
     "build_minimal_wav",
     "build_roster_biasing_prompt",
@@ -65,5 +71,7 @@ __all__ = [
     "create_stt_provider",
     "create_tts_provider",
     "generate_pcm_tone",
+    "normalize_for_nba_speech",
     "pcm16_to_wav",
+    "pcm_to_wav",
 ]

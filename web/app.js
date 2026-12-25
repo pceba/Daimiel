@@ -30,6 +30,84 @@ const PROVIDER_META = {
   mock: { defaultModel: "mock-deterministic", needsKey: false },
 };
 
+// Refined 30-team NBA franchise color palette for subtle Ambient Team Tint
+const NBA_TEAMS = {
+  ATL: { name: "Atlanta Hawks", color: "#E03A3E" },
+  BOS: { name: "Boston Celtics", color: "#007A33" },
+  BKN: { name: "Brooklyn Nets", color: "#1E293B" },
+  CHA: { name: "Charlotte Hornets", color: "#00788C" },
+  CHI: { name: "Chicago Bulls", color: "#CE1141" },
+  CLE: { name: "Cleveland Cavaliers", color: "#860038" },
+  DAL: { name: "Dallas Mavericks", color: "#00538C" },
+  DEN: { name: "Denver Nuggets", color: "#0E2240" },
+  DET: { name: "Detroit Pistons", color: "#C8102E" },
+  GSW: { name: "Golden State Warriors", color: "#1D428A" },
+  HOU: { name: "Houston Rockets", color: "#CE1141" },
+  IND: { name: "Indiana Pacers", color: "#002D62" },
+  LAC: { name: "LA Clippers", color: "#C8102E" },
+  LAL: { name: "Los Angeles Lakers", color: "#552583" },
+  MEM: { name: "Memphis Grizzlies", color: "#5D76A9" },
+  MIA: { name: "Miami Heat", color: "#98002E" },
+  MIL: { name: "Milwaukee Bucks", color: "#00471B" },
+  MIN: { name: "Minnesota Timberwolves", color: "#0C2340" },
+  NOP: { name: "New Orleans Pelicans", color: "#0C2340" },
+  NYK: { name: "New York Knicks", color: "#006BB6" },
+  OKC: { name: "Oklahoma City Thunder", color: "#007AC1" },
+  ORL: { name: "Orlando Magic", color: "#0077C0" },
+  PHI: { name: "Philadelphia 76ers", color: "#006BB6" },
+  PHX: { name: "Phoenix Suns", color: "#E56020" },
+  POR: { name: "Portland Trail Blazers", color: "#E03A3E" },
+  SAC: { name: "Sacramento Kings", color: "#5A2D81" },
+  SAS: { name: "San Antonio Spurs", color: "#334155" },
+  TOR: { name: "Toronto Raptors", color: "#CE1141" },
+  UTA: { name: "Utah Jazz", color: "#002B5C" },
+  WAS: { name: "Washington Wizards", color: "#002B5C" },
+};
+
+const NBA_TEAM_ALIASES = {
+  GS: "GSW",
+  NY: "NYK",
+  NO: "NOP",
+  SA: "SAS",
+  UTAH: "UTA",
+  WSH: "WAS",
+  BRK: "BKN",
+  CHO: "CHA",
+  PHO: "PHX",
+};
+
+const BRIEFING_CHAPTERS = [
+  { id: "favorites", es: "1. Favoritos", en: "1. Favorites" },
+  { id: "top_game", es: "2. Partidazo", en: "2. Top Game" },
+  { id: "watchlist", es: "3. Watchlist", en: "3. Watchlist" },
+  { id: "around_league", es: "4. Liga y hoy", en: "4. League & Today" },
+];
+
+const BRIEFING_TONES = [
+  { id: "express", es: "Exprés", en: "Express", modalEs: "Exprés 45s", modalEn: "Express 45s" },
+  { id: "radio", es: "Radio", en: "Radio", modalEs: "Radio deportiva 90s", modalEn: "Sports radio 90s" },
+  { id: "analytic", es: "Analítico", en: "Analytic", modalEs: "Analítico profundo", modalEn: "Deep analytical" },
+];
+
+const FALLBACK_VOICES = [
+  { provider: "gemini", id: "Charon", label: "Gemini · Charon", badge: "Studio" },
+  { provider: "gemini", id: "Kore", label: "Gemini · Kore", badge: "Studio" },
+  { provider: "gemini", id: "Puck", label: "Gemini · Puck", badge: "Studio" },
+  { provider: "edge", id: "en-US-AndrewMultilingualNeural", label: "Andrew Multilingual", badge: "$0" },
+  { provider: "edge", id: "es-ES-AlvaroNeural", label: "Álvaro ES", badge: "$0" },
+  { provider: "edge", id: "es-ES-ElviraNeural", label: "Elvira ES", badge: "$0" },
+  { provider: "local", id: "local", label: "Local TTS", badge: "Offline" },
+  { provider: "mock", id: "mock", label: "Mock (Solo pruebas)", badge: "Demo" },
+];
+
+const LEADER_CATEGORY_NAMES = {
+  points: { es: "puntos por partido", en: "points per game" },
+  rebounds: { es: "rebotes por partido", en: "rebounds per game" },
+  assists: { es: "asistencias por partido", en: "assists per game" },
+  three_pointers: { es: "triples anotados", en: "three-pointers made" },
+  blocks: { es: "tapones por partido", en: "blocks per game" },
+};
+
 const I18N = {
   es: {
     ready: "Listo",
@@ -53,9 +131,33 @@ const I18N = {
     you: "Tú",
     placeholder:
       "Pulsa <strong>Escuchar resumen de hoy</strong> o inicia una conversación por voz sobre la última jornada NBA.",
+    programLabel: "Programa matutino",
+    tabGames: "Partidos",
+    tabStandings: "Clasificación",
+    tabLeaders: "Líderes",
     scoreboardHeading: "Partidos",
     scoreboardHint: "Pulsa cualquier partido para escucharlo",
+    upcomingHeading: "Próximos partidos",
+    standingsHint: "Pulsa un equipo para análisis avanzado por voz",
+    leadersHint: "Pulsa un jugador para escuchar su temporada y forma",
+    confEast: "Este",
+    confWest: "Oeste",
+    playoffsDivider: "Playoffs · Top 6",
+    playInDivider: "Play-In · 7–10",
     noGames: "No hay partidos disponibles para esta fecha.",
+    noStandings: "Sin datos de clasificación disponibles.",
+    noLeaders: "Sin líderes disponibles para esta categoría.",
+    loadingStandings: "Cargando clasificación NBA…",
+    loadingLeaders: "Cargando líderes NBA…",
+    colTeam: "Equipo",
+    colWL: "G-P",
+    colGB: "GB",
+    colNet: "Net",
+    colStreak: "Racha",
+    lblVoice: "Voz del agente",
+    lblTone: "Tono del resumen",
+    lblFavorites: "Equipos favoritos",
+    lblWatchlist: "Watchlist de jugadores",
     verifiedBox: "Box score verificado",
     verifiedSources: "fuentes NBA verificadas",
     groundingWarn: "Revisar datos numéricos",
@@ -91,9 +193,33 @@ const I18N = {
     you: "You",
     placeholder:
       "Click <strong>Listen to today's briefing</strong> or start a live voice call about last night's NBA slate.",
+    programLabel: "Morning program",
+    tabGames: "Games",
+    tabStandings: "Standings",
+    tabLeaders: "Leaders",
     scoreboardHeading: "Games",
     scoreboardHint: "Click any game to hear a spoken breakdown",
+    upcomingHeading: "Upcoming games",
+    standingsHint: "Click any team for spoken advanced analytics",
+    leadersHint: "Click any player to hear their season & recent form",
+    confEast: "East",
+    confWest: "West",
+    playoffsDivider: "Playoffs · Top 6",
+    playInDivider: "Play-In · 7–10",
     noGames: "No games available for this date.",
+    noStandings: "No standings data available.",
+    noLeaders: "No leaders available for this category.",
+    loadingStandings: "Loading NBA standings…",
+    loadingLeaders: "Loading NBA leaders…",
+    colTeam: "Team",
+    colWL: "W-L",
+    colGB: "GB",
+    colNet: "Net",
+    colStreak: "Strk",
+    lblVoice: "Agent voice",
+    lblTone: "Briefing tone",
+    lblFavorites: "Favorite teams",
+    lblWatchlist: "Player watchlist",
     verifiedBox: "Box score verified",
     verifiedSources: "NBA sources verified",
     groundingWarn: "Verify numeric claims",
@@ -126,10 +252,23 @@ const state = {
   sessionId: generateSessionId(),
   language: "es",
   favoriteTeams: ["BOS", "LAL", "DEN"],
+  watchlistPlayers: ["Luka Doncic", "Victor Wembanyama", "Nikola Jokic", "Jayson Tatum"],
+  briefingTone: "radio",
   latestDate: null,
   selectedSlateDate: null,
   availableDates: [],
-  providers: { llm: "mock", model: "mock-deterministic", stt: "mock", tts: "edge" },
+  providers: {
+    llm: "mock",
+    model: "mock-deterministic",
+    stt: "mock",
+    tts: "edge",
+    tts_voice: "en-US-AndrewMultilingualNeural",
+  },
+  availableVoices: [...FALLBACK_VOICES],
+
+  // Ambient Team Tint
+  activeTeamTint: null,
+  teamTintResetTimer: null,
 
   // WebSocket
   ws: null,
@@ -162,9 +301,13 @@ const state = {
   spokenSentencesCompleted: 0,
   speakingSentenceIndex: null,
 
-  // Briefing playback
+  // Briefing & Chapter playback
   briefingPlaying: false,
   briefingData: null,
+  briefingChapters: [],
+  activeChapterId: null,
+  loadingChapterId: null,
+  playingSingleChapter: false,
 
   // Live subtitle state (latest turn only — no scrolling chat feed)
   lastUserText: "",
@@ -185,9 +328,17 @@ const state = {
   audioChunks: [],
   isRecordingAudio: false,
 
-  // Right Sidebar Scoreboard
+  // Right Sidebar Multi-Tab Hub (games | standings | leaders)
+  activeSidebarTab: "games",
   slateGames: [],
   slateStorylines: [],
+  slateUpcoming: [],
+  standingsData: null,
+  standingsConf: "east",
+  standingsLoading: false,
+  leadersCategory: "points",
+  leadersCache: {},
+  leadersLoading: false,
 
   // Modal & Inspector
   selectedProviderInModal: "gemini",
@@ -223,8 +374,12 @@ const el = {
   openInspectorLabel: document.getElementById("open-inspector-label"),
 
   // Voice Stage
+  voiceStage: document.getElementById("voice-stage"),
   voiceStatusPill: document.getElementById("voice-status-pill"),
   voiceStatusText: document.getElementById("voice-status-text"),
+  teamTintPill: document.getElementById("team-tint-pill"),
+  teamTintDot: document.getElementById("team-tint-dot"),
+  teamTintName: document.getElementById("team-tint-name"),
   callModeBadge: document.getElementById("call-mode-badge"),
   callModeLabel: document.getElementById("call-mode-label"),
   voiceOrb: document.getElementById("voice-orb"),
@@ -236,6 +391,11 @@ const el = {
   callBtnLabel: document.getElementById("call-btn-label"),
   endCallBtn: document.getElementById("end-call-btn"),
   endCallLabel: document.getElementById("end-call-label"),
+
+  // Interactive 4-Chapter Morning Program
+  programLabel: document.getElementById("program-label"),
+  toneSegmented: document.getElementById("tone-segmented"),
+  chapterPills: document.getElementById("chapter-pills"),
 
   // Live Subtitles
   subtitleUserRow: document.getElementById("subtitle-user-row"),
@@ -253,15 +413,42 @@ const el = {
   verifText: document.getElementById("verif-text"),
   topicPills: document.getElementById("topic-pills"),
 
-  // Right Sidebar Scoreboard
+  // Right Sidebar Multi-Tab Hub
+  sidebarTabs: Array.from(document.querySelectorAll(".sidebar-tab")),
+  sidebarPanels: {
+    games: document.getElementById("sidebar-panel-games"),
+    standings: document.getElementById("sidebar-panel-standings"),
+    leaders: document.getElementById("sidebar-panel-leaders"),
+  },
+  tabBtnGames: document.getElementById("tab-btn-games"),
+  tabBtnStandings: document.getElementById("tab-btn-standings"),
+  tabBtnLeaders: document.getElementById("tab-btn-leaders"),
+
+  // Tab 1: Partidos + Upcoming
   scoreboardHeading: document.getElementById("scoreboard-heading"),
   gamesCountPill: document.getElementById("games-count-pill"),
   scoreboardDate: document.getElementById("scoreboard-date"),
   scoreboardHint: document.getElementById("scoreboard-hint"),
   datePillsBar: document.getElementById("date-pills-bar"),
   scoreboardGrid: document.getElementById("scoreboard-grid"),
+  upcomingSection: document.getElementById("upcoming-games-section"),
+  upcomingHeading: document.getElementById("upcoming-heading"),
+  upcomingCountPill: document.getElementById("upcoming-count-pill"),
+  upcomingList: document.getElementById("upcoming-games-list"),
 
-  // Connect AI Modal
+  // Tab 2: Clasificación
+  standingsConfToggle: document.getElementById("standings-conf-toggle"),
+  confEastBtn: document.getElementById("conf-east-btn"),
+  confWestBtn: document.getElementById("conf-west-btn"),
+  standingsHint: document.getElementById("standings-hint"),
+  standingsList: document.getElementById("standings-list"),
+
+  // Tab 3: Líderes
+  leadersCatsBar: document.getElementById("leaders-cats-bar"),
+  leadersHint: document.getElementById("leaders-hint"),
+  leadersList: document.getElementById("leaders-list"),
+
+  // Connect AI & Personalization Modal
   connectModal: document.getElementById("connect-modal"),
   closeConnectBtn: document.getElementById("close-connect-btn"),
   cancelConnectBtn: document.getElementById("cancel-connect-btn"),
@@ -282,8 +469,14 @@ const el = {
   customModelGroup: document.getElementById("custom-model-group"),
   customModelInput: document.getElementById("custom-model-input"),
   geminiModelHint: document.getElementById("gemini-model-hint"),
-  ttsSelect: document.getElementById("tts-select"),
+  lblVoice: document.getElementById("lbl-voice"),
+  voiceSelect: document.getElementById("voice-select"),
+  lblTone: document.getElementById("lbl-tone"),
+  toneSelect: document.getElementById("tone-select"),
+  lblFavorites: document.getElementById("lbl-favorites"),
   favoritesInput: document.getElementById("favorites-input"),
+  lblWatchlist: document.getElementById("lbl-watchlist"),
+  watchlistInput: document.getElementById("watchlist-input"),
   useMockBtn: document.getElementById("use-mock-btn"),
   saveConnectBtn: document.getElementById("save-connect-btn"),
   saveConnectLabel: document.getElementById("save-connect-label"),
@@ -426,6 +619,94 @@ function showToast(message, type = "info", durationMs = 3800) {
     toast.style.transition = "all 0.18s ease";
     window.setTimeout(() => toast.remove(), 200);
   }, durationMs);
+}
+
+// ============================================================================
+// Ambient Team Tint (Subtle Franchise Color Halo on .voice-stage)
+// ============================================================================
+
+function normalizeTeamCode(raw) {
+  if (!raw) return null;
+  const cleaned = String(raw).trim().toUpperCase();
+  if (NBA_TEAMS[cleaned]) return cleaned;
+  if (NBA_TEAM_ALIASES[cleaned]) return NBA_TEAM_ALIASES[cleaned];
+  const lower = String(raw).trim().toLowerCase();
+  for (const [code, info] of Object.entries(NBA_TEAMS)) {
+    if (info.name.toLowerCase() === lower || info.name.toLowerCase().includes(lower)) {
+      return code;
+    }
+  }
+  return null;
+}
+
+function hexToRgbTriplet(hex) {
+  const clean = String(hex || "").replace("#", "");
+  if (clean.length !== 6) return "234, 88, 12";
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  if ([r, g, b].some((n) => Number.isNaN(n))) return "234, 88, 12";
+  return `${r}, ${g}, ${b}`;
+}
+
+function scheduleAmbientTeamTintFade(delayMs = 32000) {
+  if (state.teamTintResetTimer) {
+    clearTimeout(state.teamTintResetTimer);
+    state.teamTintResetTimer = null;
+  }
+  state.teamTintResetTimer = window.setTimeout(() => {
+    if (state.orbState === "idle" && !state.isAudioPlaying && !state.briefingPlaying && !state.isStreamingTurn) {
+      clearAmbientTeamTint();
+    } else {
+      scheduleAmbientTeamTintFade(18000);
+    }
+  }, delayMs);
+}
+
+function setAmbientTeamTint(rawTeam) {
+  const code = normalizeTeamCode(rawTeam);
+  if (!code) return;
+  const info = NBA_TEAMS[code];
+  if (!info || !el.voiceStage) return;
+
+  state.activeTeamTint = code;
+  const rgb = hexToRgbTriplet(info.color);
+  el.voiceStage.style.setProperty("--team-tint", info.color);
+  el.voiceStage.style.setProperty("--team-tint-rgb", rgb);
+  el.voiceStage.style.setProperty("--team-tint-soft", `rgba(${rgb}, 0.14)`);
+  el.voiceStage.classList.add("has-team-tint");
+
+  if (el.teamTintPill && el.teamTintName) {
+    el.teamTintName.textContent = info.name;
+    el.teamTintPill.classList.remove("hidden");
+  }
+  scheduleAmbientTeamTintFade(32000);
+}
+
+function clearAmbientTeamTint() {
+  if (state.teamTintResetTimer) {
+    clearTimeout(state.teamTintResetTimer);
+    state.teamTintResetTimer = null;
+  }
+  state.activeTeamTint = null;
+  if (el.voiceStage) {
+    el.voiceStage.classList.remove("has-team-tint");
+    el.voiceStage.style.removeProperty("--team-tint");
+    el.voiceStage.style.removeProperty("--team-tint-rgb");
+    el.voiceStage.style.removeProperty("--team-tint-soft");
+  }
+  if (el.teamTintPill) {
+    el.teamTintPill.classList.add("hidden");
+  }
+}
+
+function pickPreferredTeamForMatchup(awayCode, homeCode) {
+  const favSet = new Set(state.favoriteTeams.map((f) => String(f).toUpperCase()));
+  const a = normalizeTeamCode(awayCode);
+  const h = normalizeTeamCode(homeCode);
+  if (h && favSet.has(h)) return h;
+  if (a && favSet.has(a)) return a;
+  return h || a;
 }
 
 // ============================================================================
@@ -732,9 +1013,12 @@ function stopAllAudioPlayback() {
   state.isAudioPlaying = false;
   state.speakingSentenceIndex = null;
   state.briefingPlaying = false;
+  state.activeChapterId = null;
+  state.playingSingleChapter = false;
   el.briefingProgressWrap.classList.add("hidden");
   el.briefingProgressFill.style.width = "0%";
   stopAudioVisualizer();
+  renderChapterPills();
 }
 
 function enqueueSentenceAudio({ index, audio_b64, audio_mime }) {
@@ -848,8 +1132,93 @@ function triggerBargeIn({ notifyServer = true, resumeListening = false } = {}) {
 }
 
 // ============================================================================
-// Morning Briefing Playback (GET /api/briefing)
+// Morning Briefing & Interactive 4-Chapter Program
+// (GET /api/briefing · POST /api/briefing/chapter)
 // ============================================================================
+
+function syncToneUi() {
+  if (el.toneSegmented) {
+    el.toneSegmented.querySelectorAll(".tone-pill").forEach((btn) => {
+      const toneId = btn.getAttribute("data-tone");
+      const meta = BRIEFING_TONES.find((item) => item.id === toneId);
+      if (meta) {
+        btn.textContent = state.language === "en" ? meta.en : meta.es;
+      }
+      btn.classList.toggle("active", toneId === state.briefingTone);
+    });
+  }
+  if (el.toneSelect) {
+    el.toneSelect.innerHTML = BRIEFING_TONES.map((item) => {
+      const lbl = state.language === "en" ? item.modalEn : item.modalEs;
+      return `<option value="${escapeHtml(item.id)}">${escapeHtml(lbl)}</option>`;
+    }).join("");
+    el.toneSelect.value = state.briefingTone;
+  }
+}
+
+function renderChapterPills() {
+  if (!el.chapterPills) return;
+  const labelById = new Map();
+  BRIEFING_CHAPTERS.forEach((ch) => {
+    labelById.set(ch.id, state.language === "en" ? ch.en : ch.es);
+  });
+
+  el.chapterPills.querySelectorAll(".chapter-pill").forEach((btn) => {
+    const cid = btn.getAttribute("data-chapter");
+    const isActive = state.briefingPlaying && state.activeChapterId === cid;
+    const isLoading = state.loadingChapterId === cid;
+    btn.classList.toggle("is-active", isActive);
+    btn.classList.toggle("is-loading", isLoading);
+    btn.setAttribute("aria-pressed", String(isActive));
+    const textEl = btn.querySelector(".chapter-text");
+    if (textEl && labelById.has(cid)) {
+      textEl.textContent = labelById.get(cid);
+    }
+  });
+}
+
+async function persistUserProfile(overrides = {}) {
+  const payload = {
+    favorite_teams: overrides.favorite_teams ?? state.favoriteTeams,
+    watchlist_players: overrides.watchlist_players ?? state.watchlistPlayers,
+    briefing_tone: overrides.briefing_tone ?? state.briefingTone,
+    language: overrides.language ?? state.language,
+  };
+  try {
+    const res = await fetch("/api/profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.favorite_teams)) state.favoriteTeams = data.favorite_teams;
+      if (Array.isArray(data.watchlist_players)) state.watchlistPlayers = data.watchlist_players;
+      if (data.briefing_tone) state.briefingTone = data.briefing_tone;
+      if (data.language === "es" || data.language === "en") state.language = data.language;
+      return data;
+    }
+  } catch {
+    // Graceful fallback if endpoint is unavailable
+  }
+  return null;
+}
+
+async function handleToneChange(nextTone) {
+  if (!["express", "radio", "analytic"].includes(nextTone) || nextTone === state.briefingTone) return;
+  state.briefingTone = nextTone;
+  syncToneUi();
+  await persistUserProfile({ briefing_tone: nextTone });
+  const meta = BRIEFING_TONES.find((item) => item.id === nextTone);
+  const label = meta ? (state.language === "en" ? meta.en : meta.es) : nextTone;
+  showToast(
+    state.language === "es"
+      ? `Tono del resumen: ${label}`
+      : `Briefing tone: ${label}`,
+    "info",
+    2200,
+  );
+}
 
 async function handleBriefingToggle() {
   unlockAudioPlayback();
@@ -871,6 +1240,7 @@ async function handleBriefingToggle() {
 
   const params = new URLSearchParams({
     language: state.language,
+    tone: state.briefingTone,
     with_audio: "true",
     refresh: "false",
   });
@@ -882,6 +1252,7 @@ async function handleBriefingToggle() {
     state.briefingData = data;
 
     const b = data.briefing || {};
+    state.briefingChapters = Array.isArray(b.chapters) ? b.chapters : [];
     state.lastUserText = "";
     state.lastUserInterim = false;
     state.currentSentences = Array.isArray(b.sentences) && b.sentences.length
@@ -893,6 +1264,12 @@ async function handleBriefingToggle() {
     state.currentGrounding = b.grounding || { passed: true };
     state.currentTtfaMs = data.load_ms ?? null;
     state.currentTrace = null;
+
+    // Seed Ambient Team Tint from first chapter if available
+    const firstChapter = state.briefingChapters[0];
+    if (firstChapter && Array.isArray(firstChapter.teams) && firstChapter.teams[0]) {
+      setAmbientTeamTint(firstChapter.teams[0]);
+    }
     renderSubtitles();
 
     if (!data.audio_b64) {
@@ -906,7 +1283,10 @@ async function handleBriefingToggle() {
       return;
     }
 
-    playBriefingBlob(data.audio_b64, data.audio_mime || "audio/mpeg");
+    playBriefingBlob(data.audio_b64, data.audio_mime || "audio/mpeg", {
+      chapterId: firstChapter?.chapter_id || null,
+      singleChapter: false,
+    });
   } catch (err) {
     setOrbState("idle");
     showToast(
@@ -918,14 +1298,131 @@ async function handleBriefingToggle() {
   }
 }
 
-function playBriefingBlob(audioB64, audioMime) {
+async function handleChapterClick(chapterId) {
+  unlockAudioPlayback();
+
+  // Clicking the currently playing single chapter stops it cleanly
+  if (state.briefingPlaying && state.playingSingleChapter && state.activeChapterId === chapterId) {
+    stopAllAudioPlayback();
+    setOrbState("idle");
+    return;
+  }
+
+  // Stop any active call or voice response cleanly
+  if (state.callActive) {
+    stopCallMode();
+  } else if (state.isAudioPlaying || state.isStreamingTurn || state.briefingPlaying) {
+    stopAllAudioPlayback();
+    state.isStreamingTurn = false;
+  }
+
+  state.loadingChapterId = chapterId;
+  renderChapterPills();
+
+  const chMeta = BRIEFING_CHAPTERS.find((c) => c.id === chapterId);
+  const chLabel = chMeta ? (state.language === "en" ? chMeta.en : chMeta.es) : chapterId;
+  setOrbState(
+    "thinking",
+    state.language === "es" ? `Preparando ${chLabel}…` : `Loading ${chLabel}…`,
+  );
+
+  try {
+    const res = await fetch("/api/briefing/chapter", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chapter_id: chapterId,
+        language: state.language,
+        tone: state.briefingTone,
+        with_audio: true,
+      }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const chapter = data.chapter || {};
+
+    state.lastUserText = "";
+    state.lastUserInterim = false;
+    state.currentSentences = Array.isArray(chapter.sentences) && chapter.sentences.length
+      ? chapter.sentences
+      : chapter.script
+        ? [chapter.script]
+        : [];
+    state.currentToolCalls = [{ tool_name: `briefing_${chapterId}`, duration_ms: 0 }];
+    state.currentGrounding = { passed: true };
+    state.currentTtfaMs = null;
+    state.currentTrace = null;
+
+    if (Array.isArray(chapter.teams) && chapter.teams[0]) {
+      setAmbientTeamTint(chapter.teams[0]);
+    }
+
+    renderSubtitles();
+
+    if (!data.audio_b64) {
+      state.loadingChapterId = null;
+      renderChapterPills();
+      setOrbState("idle");
+      showToast(
+        state.language === "es"
+          ? "Capítulo cargado en texto sin audio TTS."
+          : "Chapter loaded as text without TTS audio.",
+        "info",
+      );
+      return;
+    }
+
+    state.loadingChapterId = null;
+    playBriefingBlob(data.audio_b64, data.audio_mime || "audio/mpeg", {
+      chapterId,
+      singleChapter: true,
+    });
+  } catch (err) {
+    state.loadingChapterId = null;
+    renderChapterPills();
+    setOrbState("idle");
+    showToast(
+      state.language === "es"
+        ? `No se pudo cargar el capítulo: ${err.message}`
+        : `Failed to load chapter: ${err.message}`,
+      "error",
+    );
+  }
+}
+
+function updateActiveChapterFromProgress(ratio) {
+  if (state.playingSingleChapter || !state.briefingChapters.length) return;
+  const totalSentences = Math.max(1, state.currentSentences.length);
+  const estIdx = Math.min(totalSentences - 1, Math.floor(ratio * totalSentences));
+
+  let matched = state.briefingChapters[0];
+  for (const ch of state.briefingChapters) {
+    const startIdx = Number(ch.start_sentence_index) || 0;
+    if (estIdx >= startIdx) {
+      matched = ch;
+    }
+  }
+
+  if (matched && matched.chapter_id && matched.chapter_id !== state.activeChapterId) {
+    state.activeChapterId = matched.chapter_id;
+    renderChapterPills();
+    if (Array.isArray(matched.teams) && matched.teams[0]) {
+      setAmbientTeamTint(matched.teams[0]);
+    }
+  }
+}
+
+function playBriefingBlob(audioB64, audioMime, { chapterId = null, singleChapter = false } = {}) {
   stopAllAudioPlayback();
   try {
     const url = base64ToBlobUrl(audioB64, audioMime);
     state.activeBlobUrl = url;
     state.briefingPlaying = true;
+    state.activeChapterId = chapterId;
+    state.playingSingleChapter = singleChapter;
     el.briefingProgressWrap.classList.remove("hidden");
     setOrbState("briefing");
+    renderChapterPills();
 
     state.player.onloadedmetadata = () => {
       el.briefingTime.textContent = `0:00 / ${fmtTimeSec(state.player.duration)}`;
@@ -934,9 +1431,12 @@ function playBriefingBlob(audioB64, audioMime) {
     state.player.ontimeupdate = () => {
       const cur = state.player.currentTime || 0;
       const dur = Number.isFinite(state.player.duration) ? state.player.duration : 0;
-      const pct = dur > 0 ? Math.min(100, (cur / dur) * 100) : 0;
-      el.briefingProgressFill.style.width = `${pct.toFixed(1)}%`;
+      const ratio = dur > 0 ? Math.max(0, Math.min(1, cur / dur)) : 0;
+      el.briefingProgressFill.style.width = `${(ratio * 100).toFixed(1)}%`;
       el.briefingTime.textContent = `${fmtTimeSec(cur)} / ${fmtTimeSec(dur)}`;
+      if (dur > 0) {
+        updateActiveChapterFromProgress(ratio);
+      }
     };
 
     state.player.onended = () => {
@@ -1541,6 +2041,11 @@ function finalizeTurnResponse(resp) {
       if (resp.trace.latency?.ttfa_ms !== undefined) {
         state.currentTtfaMs = resp.trace.latency.ttfa_ms;
       }
+      // Update Ambient Team Tint whenever a turn resolves a team
+      const resolvedTeams = resp.trace.resolved_entities?.teams;
+      if (Array.isArray(resolvedTeams) && resolvedTeams[0]) {
+        setAmbientTeamTint(resolvedTeams[0]);
+      }
       inspectTrace(resp.trace);
     }
 
@@ -1570,8 +2075,30 @@ function finalizeTurnResponse(resp) {
 }
 
 // ============================================================================
-// Right Sidebar: Games & Date Switcher (GET /api/slate[?date=...])
+// Right Sidebar Multi-Tab Hub: Partidos | Clasificación | Líderes
 // ============================================================================
+
+function switchSidebarTab(tabName) {
+  if (!["games", "standings", "leaders"].includes(tabName)) return;
+  state.activeSidebarTab = tabName;
+
+  el.sidebarTabs.forEach((btn) => {
+    const active = btn.dataset.sidebarTab === tabName;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
+
+  Object.entries(el.sidebarPanels).forEach(([key, panel]) => {
+    if (panel) panel.classList.toggle("active", key === tabName);
+  });
+
+  if (tabName === "standings" && !state.standingsData && !state.standingsLoading) {
+    loadStandings();
+  }
+  if (tabName === "leaders" && !state.leadersCache[state.leadersCategory] && !state.leadersLoading) {
+    loadLeaders(state.leadersCategory);
+  }
+}
 
 async function loadSlate(targetDate = null) {
   try {
@@ -1582,6 +2109,7 @@ async function loadSlate(targetDate = null) {
 
     state.slateGames = Array.isArray(data.games) ? data.games : [];
     state.slateStorylines = Array.isArray(data.storylines) ? data.storylines : [];
+    state.slateUpcoming = Array.isArray(data.upcoming) ? data.upcoming : [];
     if (Array.isArray(data.available_dates) && data.available_dates.length) {
       state.availableDates = data.available_dates;
     }
@@ -1597,6 +2125,7 @@ async function loadSlate(targetDate = null) {
 
     renderDatePills();
     renderScoreboard();
+    renderUpcomingGames();
   } catch (err) {
     el.scoreboardGrid.innerHTML = `<div class="scoreboard-empty">${escapeHtml(err.message)}</div>`;
   }
@@ -1722,6 +2251,9 @@ function renderScoreboard() {
           class="game-card ${isFav ? "is-fav" : ""} ${isLive ? "is-live" : ""}"
           data-away="${escapeHtml(g.away_team_name || away)}"
           data-home="${escapeHtml(g.home_team_name || home)}"
+          data-away-code="${escapeHtml(away)}"
+          data-home-code="${escapeHtml(home)}"
+          data-winner-code="${escapeHtml(awayWon ? away : homeWon ? home : home)}"
           data-matchup="${escapeHtml(away)} @ ${escapeHtml(home)}"
           data-status-kind="${escapeHtml(statusInfo.kind)}"
           data-game-date="${escapeHtml(g.game_date || state.selectedSlateDate || "")}"
@@ -1773,8 +2305,307 @@ function renderScoreboard() {
     .join("");
 }
 
+function renderUpcomingGames() {
+  if (!el.upcomingSection || !el.upcomingList) return;
+  const list = state.slateUpcoming || [];
+  if (!list.length) {
+    el.upcomingSection.classList.add("hidden");
+    el.upcomingList.innerHTML = "";
+    return;
+  }
+
+  el.upcomingSection.classList.remove("hidden");
+  el.upcomingCountPill.textContent = String(list.length);
+  el.upcomingHeading.textContent = t("upcomingHeading");
+
+  el.upcomingList.innerHTML = list
+    .map((u) => {
+      const away = String(u.away_team || "").toUpperCase();
+      const home = String(u.home_team || "").toUpperCase();
+      const awayName = u.away_team_name || away;
+      const homeName = u.home_team_name || home;
+      const tipoff = u.tipoff_label || formatDatePillLabel(u.game_date) || "—";
+      const dateSuffix = u.game_date && !String(tipoff).includes(u.game_date)
+        ? `${formatDatePillLabel(u.game_date)} · ${tipoff}`
+        : tipoff;
+      const broadcast = u.broadcast ? String(u.broadcast).trim() : "";
+
+      return `
+        <button
+          type="button"
+          class="upcoming-card"
+          data-away="${escapeHtml(awayName)}"
+          data-home="${escapeHtml(homeName)}"
+          data-away-code="${escapeHtml(away)}"
+          data-home-code="${escapeHtml(home)}"
+          data-matchup="${escapeHtml(away)} @ ${escapeHtml(home)}"
+        >
+          <div class="upcoming-matchup">
+            <span class="upcoming-team-mini">
+              ${u.away_logo ? `<img class="upcoming-logo" src="${escapeHtml(u.away_logo)}" alt="${escapeHtml(away)}" loading="lazy" />` : ""}
+              <span>${escapeHtml(away)}</span>
+            </span>
+            <span class="upcoming-at">@</span>
+            <span class="upcoming-team-mini">
+              ${u.home_logo ? `<img class="upcoming-logo" src="${escapeHtml(u.home_logo)}" alt="${escapeHtml(home)}" loading="lazy" />` : ""}
+              <span>${escapeHtml(home)}</span>
+            </span>
+          </div>
+          <div class="upcoming-meta">
+            <span class="upcoming-tipoff mono">${escapeHtml(dateSuffix)}</span>
+            ${broadcast ? `<span class="upcoming-broadcast">${escapeHtml(broadcast)}</span>` : ""}
+          </div>
+        </button>
+      `;
+    })
+    .join("");
+}
+
+// --- Tab 2: Clasificación (GET /api/standings) ---
+
+async function loadStandings(force = false) {
+  if (state.standingsLoading) return;
+  if (state.standingsData && !force) {
+    renderStandings();
+    return;
+  }
+
+  state.standingsLoading = true;
+  if (el.standingsList) {
+    el.standingsList.innerHTML = `<div class="scoreboard-empty">${escapeHtml(t("loadingStandings"))}</div>`;
+  }
+
+  try {
+    const res = await fetch("/api/standings");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    state.standingsData = {
+      east: Array.isArray(data.east) ? data.east : [],
+      west: Array.isArray(data.west) ? data.west : [],
+    };
+    renderStandings();
+  } catch (err) {
+    if (el.standingsList) {
+      el.standingsList.innerHTML = `<div class="scoreboard-empty">${escapeHtml(err.message)}</div>`;
+    }
+  } finally {
+    state.standingsLoading = false;
+  }
+}
+
+function renderStandings() {
+  if (!el.standingsList) return;
+  const rows = state.standingsData?.[state.standingsConf] || [];
+  if (!rows.length) {
+    el.standingsList.innerHTML = `<div class="scoreboard-empty">${escapeHtml(t("noStandings"))}</div>`;
+    return;
+  }
+
+  const favSet = new Set(state.favoriteTeams.map((f) => String(f).toUpperCase()));
+
+  const headerHtml = `
+    <div class="standings-head-row" aria-hidden="true">
+      <span>#</span>
+      <span>${escapeHtml(t("colTeam"))}</span>
+      <span class="col-r">${escapeHtml(t("colWL"))}</span>
+      <span class="col-r">${escapeHtml(t("colGB"))}</span>
+      <span class="col-r">${escapeHtml(t("colNet"))}</span>
+      <span class="col-r">${escapeHtml(t("colStreak"))}</span>
+    </div>
+  `;
+
+  const bodyHtml = rows
+    .map((row, index) => {
+      const rank = Number(row.conf_rank ?? index + 1);
+      const code = String(row.team || "").toUpperCase();
+      const name = String(row.team_name || code);
+      const shortName = name.split(" ").slice(-1)[0] || name;
+      const wins = Number(row.wins ?? 0);
+      const losses = Number(row.losses ?? 0);
+      const gbVal = Number(row.games_behind ?? 0);
+      const gbText = gbVal <= 0 ? "—" : gbVal.toFixed(1).replace(/\.0$/, "");
+      const netVal = Number(row.net_rtg);
+      const netText = Number.isFinite(netVal)
+        ? `${netVal > 0 ? "+" : ""}${netVal.toFixed(1)}`
+        : "—";
+      const netCls = Number.isFinite(netVal)
+        ? netVal > 0.05
+          ? "pos"
+          : netVal < -0.05
+            ? "neg"
+            : ""
+        : "";
+
+      const streak = String(row.streak || "—").trim();
+      const streakCls = streak.toUpperCase().startsWith("W")
+        ? "streak-w"
+        : streak.toUpperCase().startsWith("L")
+          ? "streak-l"
+          : "";
+      const isFav = favSet.has(code);
+
+      let dividerHtml = "";
+      if (rank === 6 && index < rows.length - 1) {
+        dividerHtml = `<div class="standing-divider divider-playoffs">${escapeHtml(t("playoffsDivider"))}</div>`;
+      } else if (rank === 10 && index < rows.length - 1) {
+        dividerHtml = `<div class="standing-divider divider-playin">${escapeHtml(t("playInDivider"))}</div>`;
+      }
+
+      return `
+        <button
+          type="button"
+          class="standing-row ${isFav ? "is-fav" : ""}"
+          data-team-code="${escapeHtml(code)}"
+          data-team-name="${escapeHtml(name)}"
+          title="${escapeHtml(name)} (${wins}-${losses})"
+        >
+          <span class="standing-rank mono">${rank}</span>
+          <span class="standing-team">
+            <span class="standing-logo-wrap">
+              ${
+                row.logo
+                  ? `<img class="standing-logo" src="${escapeHtml(row.logo)}" alt="${escapeHtml(code)}" loading="lazy" />`
+                  : ""
+              }
+              <span class="standing-monogram ${row.logo ? "" : "visible"}">${escapeHtml(code)}</span>
+            </span>
+            <span class="standing-team-text">
+              <span class="standing-code">${escapeHtml(code)}</span>
+              <span class="standing-name">${escapeHtml(shortName)}</span>
+              ${isFav ? '<span class="standing-fav-star" title="Favorito">★</span>' : ""}
+            </span>
+          </span>
+          <span class="standing-wl mono">${wins}-${losses}</span>
+          <span class="standing-gb mono">${escapeHtml(gbText)}</span>
+          <span class="standing-net mono ${netCls}">${escapeHtml(netText)}</span>
+          <span class="standing-streak mono ${streakCls}">${escapeHtml(streak)}</span>
+        </button>
+        ${dividerHtml}
+      `;
+    })
+    .join("");
+
+  el.standingsList.innerHTML = headerHtml + bodyHtml;
+}
+
+// --- Tab 3: Líderes (GET /api/leaders?category=...&top_k=10) ---
+
+async function loadLeaders(category = state.leadersCategory, force = false) {
+  state.leadersCategory = category;
+  syncLeadersCatPills();
+
+  if (!force && state.leadersCache[category]) {
+    renderLeaders(state.leadersCache[category]);
+    return;
+  }
+
+  state.leadersLoading = true;
+  if (el.leadersList) {
+    el.leadersList.innerHTML = `<div class="scoreboard-empty">${escapeHtml(t("loadingLeaders"))}</div>`;
+  }
+
+  try {
+    const params = new URLSearchParams({ category, top_k: "10" });
+    const res = await fetch(`/api/leaders?${params.toString()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const list = Array.isArray(data.leaders) ? data.leaders : [];
+    state.leadersCache[category] = list;
+    if (state.leadersCategory === category) {
+      renderLeaders(list);
+    }
+  } catch (err) {
+    if (state.leadersCategory === category && el.leadersList) {
+      el.leadersList.innerHTML = `<div class="scoreboard-empty">${escapeHtml(err.message)}</div>`;
+    }
+  } finally {
+    state.leadersLoading = false;
+  }
+}
+
+function syncLeadersCatPills() {
+  if (!el.leadersCatsBar) return;
+  el.leadersCatsBar.querySelectorAll(".leader-cat-pill").forEach((btn) => {
+    const active = btn.getAttribute("data-category") === state.leadersCategory;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
+}
+
+function renderLeaders(list = state.leadersCache[state.leadersCategory] || []) {
+  if (!el.leadersList) return;
+  if (!list.length) {
+    el.leadersList.innerHTML = `<div class="scoreboard-empty">${escapeHtml(t("noLeaders"))}</div>`;
+    return;
+  }
+
+  const watchLower = new Set(
+    state.watchlistPlayers.map((p) => String(p || "").trim().toLowerCase()).filter(Boolean),
+  );
+
+  el.leadersList.innerHTML = list
+    .map((item, idx) => {
+      const rank = Number(item.rank ?? idx + 1);
+      const name = String(item.player_name || "—");
+      const team = String(item.team || "").toUpperCase();
+      const teamLogo = item.team_logo || "";
+      const headshot = item.headshot_url || teamLogo || "";
+      const isHeadshot = Boolean(item.headshot_url);
+      const displayVal = item.display_value ?? (item.stat_value !== undefined ? String(item.stat_value) : "—");
+      const initials = name
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((w) => w[0] || "")
+        .join("")
+        .toUpperCase();
+      const isWatched = watchLower.has(name.toLowerCase());
+
+      return `
+        <button
+          type="button"
+          class="leader-row ${isWatched ? "is-watchlist" : ""}"
+          data-player-name="${escapeHtml(name)}"
+          data-team-code="${escapeHtml(team)}"
+          title="${escapeHtml(name)} (${escapeHtml(team)}) · ${escapeHtml(displayVal)}"
+        >
+          <span class="leader-rank mono">${rank}</span>
+          <span class="leader-avatar-wrap">
+            ${
+              headshot
+                ? `<img
+                    class="leader-avatar ${isHeadshot ? "" : "is-logo-fallback"}"
+                    src="${escapeHtml(headshot)}"
+                    data-fallback-logo="${escapeHtml(teamLogo)}"
+                    alt="${escapeHtml(name)}"
+                    loading="lazy"
+                  />`
+                : ""
+            }
+            <span class="leader-monogram ${headshot ? "" : "visible"}">${escapeHtml(initials || team)}</span>
+          </span>
+          <span class="leader-info">
+            <span class="leader-name-row">
+              <span class="leader-name">${escapeHtml(name)}</span>
+              ${isWatched ? '<span class="leader-watch-badge">★</span>' : ""}
+            </span>
+            <span class="leader-team-row">
+              ${
+                teamLogo
+                  ? `<img class="leader-team-mini-logo" src="${escapeHtml(teamLogo)}" alt="${escapeHtml(team)}" loading="lazy" />`
+                  : ""
+              }
+              <span class="leader-team-code mono">${escapeHtml(team)}</span>
+            </span>
+          </span>
+          <span class="leader-stat-val mono">${escapeHtml(displayVal)}</span>
+        </button>
+      `;
+    })
+    .join("");
+}
+
 // ============================================================================
-// Health, Language, Sync ESPN, Enhanced Connect AI Modal
+// Health, Profile, Voices, Language, Sync ESPN, Enhanced Connect AI Modal
 // ============================================================================
 
 async function loadHealth() {
@@ -1797,6 +2628,7 @@ async function loadHealth() {
         model: data.providers.model || "mock-deterministic",
         stt: data.providers.stt || "mock",
         tts: data.providers.tts || "edge",
+        tts_voice: data.providers.tts_voice || state.providers.tts_voice || "",
       };
       updateActiveModelPill();
     }
@@ -1808,9 +2640,110 @@ async function loadHealth() {
       state.favoriteTeams = data.favorite_teams;
       el.favoritesInput.value = data.favorite_teams.join(", ");
     }
+    if (Array.isArray(data.watchlist_players)) {
+      state.watchlistPlayers = data.watchlist_players;
+      if (el.watchlistInput) el.watchlistInput.value = data.watchlist_players.join(", ");
+    }
+    if (data.briefing_tone && ["express", "radio", "analytic"].includes(data.briefing_tone)) {
+      state.briefingTone = data.briefing_tone;
+    }
     syncLanguageUi();
   } catch {
     el.activeModelText.textContent = "offline";
+  }
+}
+
+async function loadProfile() {
+  try {
+    const res = await fetch("/api/profile");
+    if (!res.ok) return;
+    const data = await res.json();
+    if (Array.isArray(data.favorite_teams)) {
+      state.favoriteTeams = data.favorite_teams;
+      if (el.favoritesInput) el.favoritesInput.value = data.favorite_teams.join(", ");
+    }
+    if (Array.isArray(data.watchlist_players)) {
+      state.watchlistPlayers = data.watchlist_players;
+      if (el.watchlistInput) el.watchlistInput.value = data.watchlist_players.join(", ");
+    }
+    if (data.briefing_tone && ["express", "radio", "analytic"].includes(data.briefing_tone)) {
+      state.briefingTone = data.briefing_tone;
+    }
+    if (data.language === "es" || data.language === "en") {
+      state.language = data.language;
+    }
+    syncLanguageUi();
+  } catch {
+    // Profile endpoint may be optional in older servers
+  }
+}
+
+async function loadVoices() {
+  try {
+    const res = await fetch("/api/config/voices");
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.voices) && data.voices.length) {
+        state.availableVoices = data.voices;
+      }
+    }
+  } catch {
+    // Keep curated fallback list
+  }
+  populateVoiceSelect();
+}
+
+function populateVoiceSelect() {
+  if (!el.voiceSelect) return;
+  const voices = state.availableVoices.length ? state.availableVoices : FALLBACK_VOICES;
+
+  const groupLabels = {
+    gemini: "Gemini TTS",
+    edge: "Microsoft Neural ($0)",
+    local: "Local",
+    mock: "Demo / Mock",
+  };
+
+  const grouped = new Map();
+  voices.forEach((v) => {
+    const prov = String(v.provider || "edge").toLowerCase();
+    if (!grouped.has(prov)) grouped.set(prov, []);
+    grouped.get(prov).push(v);
+  });
+
+  const htmlParts = [];
+  for (const [prov, items] of grouped.entries()) {
+    const groupTitle = groupLabels[prov] || prov.toUpperCase();
+    const opts = items
+      .map((v) => {
+        const val = `${v.provider}::${v.id}`;
+        const badge = v.badge ? ` · ${v.badge}` : "";
+        return `<option value="${escapeHtml(val)}">${escapeHtml(`${v.label || v.id}${badge}`)}</option>`;
+      })
+      .join("");
+    htmlParts.push(`<optgroup label="${escapeHtml(groupTitle)}">${opts}</optgroup>`);
+  }
+
+  el.voiceSelect.innerHTML = htmlParts.join("");
+  selectActiveVoiceOption();
+}
+
+function selectActiveVoiceOption() {
+  if (!el.voiceSelect) return;
+  const tts = String(state.providers.tts || "edge").toLowerCase();
+  const voiceId = String(state.providers.tts_voice || "").trim();
+  const exact = `${tts}::${voiceId}`;
+
+  const options = Array.from(el.voiceSelect.options);
+  if (voiceId && options.some((o) => o.value === exact)) {
+    el.voiceSelect.value = exact;
+    return;
+  }
+  const byProvider = options.find((o) => o.value.startsWith(`${tts}::`));
+  if (byProvider) {
+    el.voiceSelect.value = byProvider.value;
+  } else if (options.length) {
+    el.voiceSelect.value = options[0].value;
   }
 }
 
@@ -1828,16 +2761,39 @@ function syncLanguageUi() {
   el.syncNbaLabel.textContent = t("syncBtn");
   el.openConnectLabel.textContent = t("connectBtn");
   el.openInspectorLabel.textContent = t("inspectorBtn");
+  if (el.programLabel) el.programLabel.textContent = t("programLabel");
+
+  // Sidebar tabs & headers
+  if (el.tabBtnGames) el.tabBtnGames.textContent = t("tabGames");
+  if (el.tabBtnStandings) el.tabBtnStandings.textContent = t("tabStandings");
+  if (el.tabBtnLeaders) el.tabBtnLeaders.textContent = t("tabLeaders");
   el.scoreboardHeading.textContent = t("scoreboardHeading");
   el.scoreboardHint.textContent = t("scoreboardHint");
+  if (el.upcomingHeading) el.upcomingHeading.textContent = t("upcomingHeading");
+  if (el.confEastBtn) el.confEastBtn.textContent = t("confEast");
+  if (el.confWestBtn) el.confWestBtn.textContent = t("confWest");
+  if (el.standingsHint) el.standingsHint.textContent = t("standingsHint");
+  if (el.leadersHint) el.leadersHint.textContent = t("leadersHint");
+
+  // Modal labels
+  if (el.lblVoice) el.lblVoice.textContent = t("lblVoice");
+  if (el.lblTone) el.lblTone.textContent = t("lblTone");
+  if (el.lblFavorites) el.lblFavorites.textContent = t("lblFavorites");
+  if (el.lblWatchlist) el.lblWatchlist.textContent = t("lblWatchlist");
+
   el.fetchModelsLabel.textContent = t("fetchModelsBtn");
   el.fetchOllamaLabel.textContent = t("detectOllamaBtn");
 
   setOrbState(state.orbState);
+  syncToneUi();
+  renderChapterPills();
   renderSubtitles();
   renderTopicPills();
   renderDatePills();
   renderScoreboard();
+  renderUpcomingGames();
+  if (state.standingsData) renderStandings();
+  if (state.leadersCache[state.leadersCategory]) renderLeaders();
 }
 
 function renderTopicPills() {
@@ -1854,17 +2810,20 @@ async function updateLanguage(nextLang) {
   if (state.language === nextLang) return;
   state.language = nextLang;
   syncLanguageUi();
-  try {
-    await fetch("/api/config/favorites", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        favorite_teams: state.favoriteTeams,
-        language: nextLang,
-      }),
-    });
-  } catch {
-    // Non-blocking
+  const saved = await persistUserProfile({ language: nextLang });
+  if (!saved) {
+    try {
+      await fetch("/api/config/favorites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          favorite_teams: state.favoriteTeams,
+          language: nextLang,
+        }),
+      });
+    } catch {
+      // Non-blocking
+    }
   }
 }
 
@@ -1886,10 +2845,21 @@ async function syncNbaNow() {
       state.latestDate = data.latest_date;
       el.slateDateText.textContent = data.latest_date;
     }
-    await Promise.allSettled([
+
+    // Invalidate standings & leaders caches so fresh ESPN data renders cleanly
+    state.standingsData = null;
+    state.leadersCache = {};
+
+    const tasks = [
       loadSlate(null),
-      fetch(`/api/briefing?language=${encodeURIComponent(state.language)}&with_audio=false&refresh=true`),
-    ]);
+      fetch(
+        `/api/briefing?language=${encodeURIComponent(state.language)}&tone=${encodeURIComponent(state.briefingTone)}&with_audio=false&refresh=true`,
+      ),
+    ];
+    if (state.activeSidebarTab === "standings") tasks.push(loadStandings(true));
+    if (state.activeSidebarTab === "leaders") tasks.push(loadLeaders(state.leadersCategory, true));
+
+    await Promise.allSettled(tasks);
     showToast(
       state.language === "es"
         ? `NBA sincronizada (${data.latest_date || "última jornada"})`
@@ -1911,7 +2881,7 @@ async function syncNbaNow() {
   }
 }
 
-// --- Enhanced Connect AI Modal with Dynamic Model Catalog ---
+// --- Enhanced Connect AI & Personalization Modal ---
 
 function openConnectModal() {
   const initialProvider =
@@ -1919,8 +2889,12 @@ function openConnectModal() {
   el.providerSelect.value = initialProvider;
   el.providerApiKey.value = "";
   el.customModelInput.value = "";
-  el.ttsSelect.value = state.providers.tts || "edge";
   el.favoritesInput.value = state.favoriteTeams.join(", ");
+  if (el.watchlistInput) {
+    el.watchlistInput.value = state.watchlistPlayers.join(", ");
+  }
+  syncToneUi();
+  populateVoiceSelect();
   el.connectModal.classList.remove("hidden");
 
   onModalProviderChange(initialProvider, {
@@ -2063,14 +3037,35 @@ async function saveProviderAndFavorites(overrideProvider = null) {
   const customModel = el.customModelInput.value.trim();
   const selectedModel = el.providerModelSelect.value.trim();
   const model = provider === "mock" ? "mock-deterministic" : customModel || selectedModel;
-  const ttsProvider = el.ttsSelect.value;
   const ollamaUrl = el.ollamaUrlInput.value.trim();
+
+  // Extract selected voice provider + voice id ("provider::id")
+  const rawVoiceVal = (el.voiceSelect?.value || "edge::en-US-AndrewMultilingualNeural").trim();
+  let ttsProvider = state.providers.tts || "edge";
+  let ttsVoice = state.providers.tts_voice || "";
+  if (rawVoiceVal.includes("::")) {
+    const sep = rawVoiceVal.indexOf("::");
+    ttsProvider = rawVoiceVal.slice(0, sep) || "edge";
+    ttsVoice = rawVoiceVal.slice(sep + 2) || "";
+  } else if (rawVoiceVal) {
+    ttsProvider = rawVoiceVal;
+  }
+
+  const nextTone = el.toneSelect?.value && ["express", "radio", "analytic"].includes(el.toneSelect.value)
+    ? el.toneSelect.value
+    : state.briefingTone;
 
   const parsedFavs = el.favoritesInput.value
     .split(/[\s,;]+/)
     .map((x) => x.trim().toUpperCase())
     .filter((x) => /^[A-Z]{2,4}$/.test(x));
   const favs = parsedFavs.length ? Array.from(new Set(parsedFavs)) : state.favoriteTeams;
+
+  const parsedWatchlist = (el.watchlistInput?.value || "")
+    .split(/[,;\n]+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const watchlist = Array.from(new Set(parsedWatchlist));
 
   el.saveConnectBtn.disabled = true;
 
@@ -2080,6 +3075,9 @@ async function saveProviderAndFavorites(overrideProvider = null) {
       tts_provider: ttsProvider,
       persist_env: true,
     };
+    if (ttsVoice && ttsProvider !== "mock" && ttsProvider !== "local") {
+      providerPayload.tts_voice = ttsVoice;
+    }
     if (provider !== "mock" && model) providerPayload.model = model;
     if (apiKey && (provider === "groq" || provider === "gemini" || provider === "openai")) {
       providerPayload.api_key = apiKey;
@@ -2091,17 +3089,19 @@ async function saveProviderAndFavorites(overrideProvider = null) {
       providerPayload.stt_provider = "mock";
     }
 
-    const [provRes, favRes] = await Promise.all([
+    const [provRes, profRes] = await Promise.all([
       fetch("/api/config/provider", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(providerPayload),
       }),
-      fetch("/api/config/favorites", {
+      fetch("/api/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           favorite_teams: favs,
+          watchlist_players: watchlist,
+          briefing_tone: nextTone,
           language: state.language,
         }),
       }),
@@ -2114,19 +3114,32 @@ async function saveProviderAndFavorites(overrideProvider = null) {
 
     const provData = await provRes.json();
     if (provData.providers) {
-      state.providers = provData.providers;
+      state.providers = {
+        ...state.providers,
+        ...provData.providers,
+      };
+      if (!state.providers.tts_voice && ttsVoice) {
+        state.providers.tts_voice = ttsVoice;
+      }
       updateActiveModelPill();
     }
 
-    if (favRes.ok) {
-      const favData = await favRes.json();
-      if (Array.isArray(favData.favorite_teams)) {
-        state.favoriteTeams = favData.favorite_teams;
-      }
+    if (profRes.ok) {
+      const profData = await profRes.json();
+      if (Array.isArray(profData.favorite_teams)) state.favoriteTeams = profData.favorite_teams;
+      if (Array.isArray(profData.watchlist_players)) state.watchlistPlayers = profData.watchlist_players;
+      if (profData.briefing_tone) state.briefingTone = profData.briefing_tone;
+    } else {
+      state.favoriteTeams = favs;
+      state.watchlistPlayers = watchlist;
+      state.briefingTone = nextTone;
     }
 
     closeConnectModal();
+    syncToneUi();
     renderScoreboard();
+    if (state.standingsData) renderStandings();
+    if (state.leadersCache[state.leadersCategory]) renderLeaders();
     showToast(
       state.language === "es"
         ? `Conectado a ${state.providers.llm} (${state.providers.model})`
@@ -2501,6 +3514,38 @@ function bindEvents() {
   el.voiceOrb.addEventListener("click", handleCallButtonClick);
   el.endCallBtn.addEventListener("click", stopCallMode);
 
+  // Interactive 4-Chapter Morning Program + Tone Switcher
+  if (el.toneSegmented) {
+    el.toneSegmented.addEventListener("click", (e) => {
+      const btn = e.target.closest(".tone-pill");
+      if (!btn) return;
+      const nextTone = btn.getAttribute("data-tone");
+      if (nextTone) handleToneChange(nextTone);
+    });
+  }
+
+  if (el.chapterPills) {
+    el.chapterPills.addEventListener("click", (e) => {
+      const btn = e.target.closest(".chapter-pill");
+      if (!btn) return;
+      const cid = btn.getAttribute("data-chapter");
+      if (cid) handleChapterClick(cid);
+    });
+  }
+
+  // Clicking the active team tint pill gently resets it
+  if (el.teamTintPill) {
+    el.teamTintPill.addEventListener("click", clearAmbientTeamTint);
+  }
+
+  // Right Sidebar 3-Tab Segmented Control (Partidos | Clasificación | Líderes)
+  el.sidebarTabs.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tab = btn.dataset.sidebarTab;
+      if (tab) switchSidebarTab(tab);
+    });
+  });
+
   // Seek briefing progress bar
   el.briefingProgressTrack.addEventListener("click", (e) => {
     if (!state.briefingPlaying || !Number.isFinite(state.player.duration)) return;
@@ -2548,15 +3593,23 @@ function bindEvents() {
     true,
   );
 
-  // Right Sidebar Game Card -> ask voice agent aloud about that exact game
+  // Right Sidebar Game Card -> set Ambient Team Tint & ask voice agent aloud about that exact game
   el.scoreboardGrid.addEventListener("click", (e) => {
     const card = e.target.closest(".game-card");
     if (!card) return;
     const away = card.getAttribute("data-away") || "";
     const home = card.getAttribute("data-home") || "";
+    const awayCode = card.getAttribute("data-away-code") || "";
+    const homeCode = card.getAttribute("data-home-code") || "";
+    const winnerCode = card.getAttribute("data-winner-code") || "";
     const matchup = card.getAttribute("data-matchup") || `${away} vs ${home}`;
     const statusKind = card.getAttribute("data-status-kind") || "final";
     unlockAudioPlayback();
+
+    const preferredTeam = pickPreferredTeamForMatchup(awayCode, homeCode);
+    setAmbientTeamTint(
+      state.favoriteTeams.includes(preferredTeam) ? preferredTeam : winnerCode || preferredTeam,
+    );
 
     let q;
     if (statusKind === "scheduled") {
@@ -2577,6 +3630,138 @@ function bindEvents() {
     }
     sendSpokenTextTurn(q);
   });
+
+  // Upcoming Games Subsection -> set Ambient Team Tint & ask for matchup preview
+  if (el.upcomingList) {
+    el.upcomingList.addEventListener(
+      "error",
+      (e) => {
+        const target = e.target;
+        if (target && target.tagName === "IMG") target.style.display = "none";
+      },
+      true,
+    );
+
+    el.upcomingList.addEventListener("click", (e) => {
+      const card = e.target.closest(".upcoming-card");
+      if (!card) return;
+      const away = card.getAttribute("data-away") || "";
+      const home = card.getAttribute("data-home") || "";
+      const awayCode = card.getAttribute("data-away-code") || "";
+      const homeCode = card.getAttribute("data-home-code") || "";
+      const matchup = card.getAttribute("data-matchup") || `${away} @ ${home}`;
+      unlockAudioPlayback();
+      setAmbientTeamTint(pickPreferredTeamForMatchup(awayCode, homeCode));
+
+      const q =
+        state.language === "es"
+          ? `Hazme una previa rápida del próximo partido ${matchup} entre ${away} y ${home}.`
+          : `Give me a quick matchup preview for the upcoming ${matchup} game between ${away} and ${home}.`;
+      sendSpokenTextTurn(q);
+    });
+  }
+
+  // Standings Tab: Este | Oeste conference toggle
+  if (el.standingsConfToggle) {
+    el.standingsConfToggle.addEventListener("click", (e) => {
+      const btn = e.target.closest(".conf-btn");
+      if (!btn) return;
+      const conf = btn.getAttribute("data-conf");
+      if (conf !== "east" && conf !== "west") return;
+      state.standingsConf = conf;
+      el.confEastBtn.classList.toggle("active", conf === "east");
+      el.confWestBtn.classList.toggle("active", conf === "west");
+      renderStandings();
+    });
+  }
+
+  // Standings Tab: logo error fallback + click team for spoken analytics breakdown
+  if (el.standingsList) {
+    el.standingsList.addEventListener(
+      "error",
+      (e) => {
+        const target = e.target;
+        if (!target || target.tagName !== "IMG" || !target.classList.contains("standing-logo")) return;
+        target.style.display = "none";
+        const monogram = target.nextElementSibling;
+        if (monogram && monogram.classList.contains("standing-monogram")) {
+          monogram.classList.add("visible");
+        }
+      },
+      true,
+    );
+
+    el.standingsList.addEventListener("click", (e) => {
+      const row = e.target.closest(".standing-row");
+      if (!row) return;
+      const code = row.getAttribute("data-team-code") || "";
+      const name = row.getAttribute("data-team-name") || code;
+      unlockAudioPlayback();
+      setAmbientTeamTint(code);
+
+      const q =
+        state.language === "es"
+          ? `Dame un análisis rápido de la temporada de ${name} (${code}): balance, Net Rating, racha y perfil ofensivo y defensivo.`
+          : `Give me a quick season analytics breakdown for ${name} (${code}): record, Net Rating, streak, and offensive/defensive profile.`;
+      sendSpokenTextTurn(q);
+    });
+  }
+
+  // Leaders Tab: Category pills (PTS | REB | AST | 3PM | BLK)
+  if (el.leadersCatsBar) {
+    el.leadersCatsBar.addEventListener("click", (e) => {
+      const pill = e.target.closest(".leader-cat-pill");
+      if (!pill) return;
+      const cat = pill.getAttribute("data-category");
+      if (cat) loadLeaders(cat);
+    });
+  }
+
+  // Leaders Tab: Headshot -> Team Logo -> Monogram fallback + click player for spoken form breakdown
+  if (el.leadersList) {
+    el.leadersList.addEventListener(
+      "error",
+      (e) => {
+        const target = e.target;
+        if (!target || target.tagName !== "IMG") return;
+
+        if (target.classList.contains("leader-avatar")) {
+          const fallbackLogo = target.getAttribute("data-fallback-logo") || "";
+          if (fallbackLogo && !target.dataset.triedFallback && target.src !== fallbackLogo) {
+            target.dataset.triedFallback = "1";
+            target.classList.add("is-logo-fallback");
+            target.src = fallbackLogo;
+            return;
+          }
+          target.style.display = "none";
+          const monogram = target.nextElementSibling;
+          if (monogram && monogram.classList.contains("leader-monogram")) {
+            monogram.classList.add("visible");
+          }
+        } else if (target.classList.contains("leader-team-mini-logo")) {
+          target.style.display = "none";
+        }
+      },
+      true,
+    );
+
+    el.leadersList.addEventListener("click", (e) => {
+      const row = e.target.closest(".leader-row");
+      if (!row) return;
+      const playerName = row.getAttribute("data-player-name") || "";
+      const teamCode = row.getAttribute("data-team-code") || "";
+      if (!playerName) return;
+      unlockAudioPlayback();
+      if (teamCode) setAmbientTeamTint(teamCode);
+
+      const catLabel = LEADER_CATEGORY_NAMES[state.leadersCategory]?.[state.language] || state.leadersCategory;
+      const q =
+        state.language === "es"
+          ? `¿Cómo está jugando ${playerName} esta temporada y cuál ha sido su estado de forma reciente, especialmente en ${catLabel}?`
+          : `How is ${playerName} playing this season and what is their recent form, especially in ${catLabel}?`;
+      sendSpokenTextTurn(q);
+    });
+  }
 
   // Connect AI Modal
   el.openConnectBtn.addEventListener("click", openConnectModal);
@@ -2656,7 +3841,7 @@ function bindEvents() {
 async function init() {
   bindEvents();
   syncLanguageUi();
-  await loadHealth();
+  await Promise.allSettled([loadHealth(), loadProfile(), loadVoices()]);
   connectWebSocket();
   await Promise.allSettled([loadSlate(), loadTraces(), loadEvals()]);
 }

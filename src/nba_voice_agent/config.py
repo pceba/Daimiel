@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     stt_provider: Literal["mock", "groq", "faster_whisper"] = Field(
         default="mock", alias="NBA_AGENT_STT_PROVIDER"
     )
-    tts_provider: Literal["mock", "edge", "local"] = Field(
+    tts_provider: Literal["mock", "edge", "gemini", "local"] = Field(
         default="edge", alias="NBA_AGENT_TTS_PROVIDER"
     )
 
@@ -36,6 +36,18 @@ class Settings(BaseSettings):
     favorite_teams: list[str] = Field(
         default_factory=lambda: ["BOS", "LAL", "DEN"],
         alias="NBA_AGENT_FAVORITE_TEAMS",
+    )
+    watchlist_players: list[str] = Field(
+        default_factory=lambda: [
+            "Luka Doncic",
+            "Victor Wembanyama",
+            "Nikola Jokic",
+            "Jayson Tatum",
+        ],
+        alias="NBA_AGENT_WATCHLIST_PLAYERS",
+    )
+    briefing_tone: Literal["express", "radio", "analytic"] = Field(
+        default="radio", alias="NBA_AGENT_BRIEFING_TONE"
     )
 
     # Free-tier / local credentials & endpoints
@@ -61,12 +73,18 @@ class Settings(BaseSettings):
     )
     openai_model: str = Field(default="gpt-4o-mini", alias="NBA_AGENT_OPENAI_MODEL")
 
-    # Voice settings
+    # Voice settings (Multilingual Neural by default so NBA names sound crisp in Spanish!)
     tts_voice_es: str = Field(
-        default="es-ES-AlvaroNeural", alias="NBA_AGENT_TTS_VOICE_ES"
+        default="en-US-AndrewMultilingualNeural", alias="NBA_AGENT_TTS_VOICE_ES"
     )
     tts_voice_en: str = Field(
-        default="en-US-AndrewNeural", alias="NBA_AGENT_TTS_VOICE_EN"
+        default="en-US-AndrewMultilingualNeural", alias="NBA_AGENT_TTS_VOICE_EN"
+    )
+    gemini_tts_model: str = Field(
+        default="gemini-2.5-flash-preview-tts", alias="NBA_AGENT_GEMINI_TTS_MODEL"
+    )
+    gemini_tts_voice: str = Field(
+        default="Charon", alias="NBA_AGENT_GEMINI_TTS_VOICE"
     )
     max_tool_steps: int = Field(default=4, alias="NBA_AGENT_MAX_TOOL_STEPS")
     grounding_strict: bool = Field(default=True, alias="NBA_AGENT_GROUNDING_STRICT")
@@ -88,6 +106,10 @@ class Settings(BaseSettings):
         default=PROJECT_ROOT / "data" / "briefings",
         alias="NBA_AGENT_BRIEFING_CACHE_DIR",
     )
+    profile_path: Path = Field(
+        default=PROJECT_ROOT / "data" / "user_profile.json",
+        alias="NBA_AGENT_PROFILE_PATH",
+    )
 
     @field_validator("favorite_teams", mode="before")
     @classmethod
@@ -98,8 +120,22 @@ class Settings(BaseSettings):
             return [str(t).strip().upper() for t in value if str(t).strip()]
         return ["BOS", "LAL", "DEN"]
 
+    @field_validator("watchlist_players", mode="before")
+    @classmethod
+    def _parse_watchlist_players(cls, value: object) -> list[str]:
+        if isinstance(value, str):
+            return [p.strip() for p in value.split(",") if p.strip()]
+        if isinstance(value, list):
+            return [str(p).strip() for p in value if str(p).strip()]
+        return ["Luka Doncic", "Victor Wembanyama", "Nikola Jokic", "Jayson Tatum"]
+
     @field_validator(
-        "db_path", "corpus_path", "trace_path", "briefing_cache_dir", mode="before"
+        "db_path",
+        "corpus_path",
+        "trace_path",
+        "briefing_cache_dir",
+        "profile_path",
+        mode="before",
     )
     @classmethod
     def _resolve_path(cls, value: object) -> Path:
@@ -108,6 +144,8 @@ class Settings(BaseSettings):
 
     @property
     def active_tts_voice(self) -> str:
+        if self.tts_provider == "gemini":
+            return self.gemini_tts_voice
         return self.tts_voice_es if self.language == "es" else self.tts_voice_en
 
 

@@ -16,8 +16,10 @@ from nba_voice_agent.schemas import (
     GameSummary,
     PlayByPlayEvent,
     PlayerBoxScore,
+    SeasonLeader,
     StorylineItem,
     TeamAnalytics,
+    UpcomingGame,
 )
 
 # Canonical NBA team aliases (city, nickname, abbreviation, Spanish/English variants)
@@ -26,6 +28,7 @@ TEAM_ALIASES: dict[str, str] = {
     "BOSTON": "BOS",
     "CELTICS": "BOS",
     "NYK": "NYK",
+    "NY": "NYK",
     "NEW YORK": "NYK",
     "KNICKS": "NYK",
     "DEN": "DEN",
@@ -106,6 +109,7 @@ TEAM_ALIASES: dict[str, str] = {
     "CHARLOTTE": "CHA",
     "HORNETS": "CHA",
     "WAS": "WAS",
+    "WSH": "WAS",
     "WASHINGTON": "WAS",
     "WIZARDS": "WAS",
     "NOP": "NOP",
@@ -120,6 +124,64 @@ TEAM_ALIASES: dict[str, str] = {
     "UTAH": "UTA",
     "JAZZ": "UTA",
 }
+
+# Canonical NBA season leader category aliases (Spanish & English)
+LEADER_CATEGORY_ALIASES: dict[str, str] = {
+    "points": "points",
+    "puntos": "points",
+    "pts": "points",
+    "ppg": "points",
+    "scoring": "points",
+    "anotacion": "points",
+    "anotadores": "points",
+    "rebounds": "rebounds",
+    "rebotes": "rebounds",
+    "reb": "rebounds",
+    "rpg": "rebounds",
+    "assists": "assists",
+    "asistencias": "assists",
+    "ast": "assists",
+    "apg": "assists",
+    "three_pointers": "three_pointers",
+    "triples": "three_pointers",
+    "3pm": "three_pointers",
+    "3pt": "three_pointers",
+    "3ptm": "three_pointers",
+    "threes": "three_pointers",
+    "blocks": "blocks",
+    "tapones": "blocks",
+    "bloqueos": "blocks",
+    "blk": "blocks",
+    "bpg": "blocks",
+    "steals": "steals",
+    "robos": "steals",
+    "stl": "steals",
+    "spg": "steals",
+    "per": "per",
+    "eficiencia": "per",
+    "fg_pct": "fg_pct",
+    "tiro": "fg_pct",
+    "fg%": "fg_pct",
+    "field_goal_pct": "fg_pct",
+    "fg3_pct": "fg3_pct",
+    "triple%": "fg3_pct",
+    "3p%": "fg3_pct",
+    "3pt%": "fg3_pct",
+    "three_point_pct": "fg3_pct",
+}
+
+
+def normalize_leader_category(category: str | None) -> str:
+    """Resolve Spanish/English season leader category names into canonical keys."""
+    if not category:
+        return "points"
+    key = normalize_text(category)
+    if key in LEADER_CATEGORY_ALIASES:
+        return LEADER_CATEGORY_ALIASES[key]
+    for alias, canonical in LEADER_CATEGORY_ALIASES.items():
+        if alias in key:
+            return canonical
+    return key
 
 
 def normalize_text(value: str) -> str:
@@ -317,7 +379,39 @@ class NBAWarehouse:
                 orb_pct DOUBLE NOT NULL,
                 ftr DOUBLE NOT NULL,
                 last_10 VARCHAR NOT NULL,
-                streak VARCHAR NOT NULL
+                streak VARCHAR NOT NULL,
+                games_behind DOUBLE DEFAULT 0.0,
+                home_record VARCHAR DEFAULT '',
+                away_record VARCHAR DEFAULT '',
+                playoff_zone VARCHAR DEFAULT 'PLAYOFFS'
+            );
+
+            ALTER TABLE team_analytics ADD COLUMN IF NOT EXISTS games_behind DOUBLE DEFAULT 0.0;
+            ALTER TABLE team_analytics ADD COLUMN IF NOT EXISTS home_record VARCHAR DEFAULT '';
+            ALTER TABLE team_analytics ADD COLUMN IF NOT EXISTS away_record VARCHAR DEFAULT '';
+            ALTER TABLE team_analytics ADD COLUMN IF NOT EXISTS playoff_zone VARCHAR DEFAULT 'PLAYOFFS';
+
+            CREATE TABLE IF NOT EXISTS season_leaders (
+                category VARCHAR NOT NULL,
+                rank INTEGER NOT NULL,
+                player_id VARCHAR NOT NULL,
+                player_name VARCHAR NOT NULL,
+                team VARCHAR NOT NULL,
+                stat_value DOUBLE NOT NULL,
+                display_value VARCHAR NOT NULL,
+                headshot_url VARCHAR DEFAULT '',
+                PRIMARY KEY (category, rank)
+            );
+
+            CREATE TABLE IF NOT EXISTS upcoming_schedule (
+                game_id VARCHAR PRIMARY KEY,
+                game_date VARCHAR NOT NULL,
+                tipoff_label VARCHAR DEFAULT '',
+                home_team VARCHAR NOT NULL,
+                away_team VARCHAR NOT NULL,
+                home_team_name VARCHAR NOT NULL,
+                away_team_name VARCHAR NOT NULL,
+                broadcast VARCHAR DEFAULT ''
             );
 
             CREATE TABLE IF NOT EXISTS play_by_play (
@@ -625,21 +719,94 @@ class NBAWarehouse:
                 t.ftr,
                 t.last_10,
                 t.streak,
+                t.games_behind,
+                t.home_record,
+                t.away_record,
+                t.playoff_zone,
             )
             for t in teams
         ]
         if not rows:
             return 0
-        self._conn.executemany(
-            """
-            INSERT OR REPLACE INTO team_analytics (
-                team, team_name, conference, wins, losses, win_pct, conf_rank,
-                ortg, drtg, net_rtg, pace, efg_pct, tov_pct, orb_pct, ftr,
-                last_10, streak
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            rows,
-        )
+        with self._lock:
+            conn = self._ensure_open()
+            conn.executemany(
+                "DELETE FROM team_analytics WHERE team_name = ? AND team <> ?",
+                [(r[1], r[0]) for r in rows],
+            )
+            conn.executemany(
+                """
+                INSERT OR REPLACE INTO team_analytics (
+                    team, team_name, conference, wins, losses, win_pct, conf_rank,
+                    ortg, drtg, net_rtg, pace, efg_pct, tov_pct, orb_pct, ftr,
+                    last_10, streak, games_behind, home_record, away_record, playoff_zone
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                rows,
+            )
+        return len(rows)
+
+    def upsert_season_leaders(self, leaders: Iterable[SeasonLeader]) -> int:
+        items = list(leaders)
+        if not items:
+            return 0
+        categories = sorted({item.category for item in items})
+        rows = [
+            (
+                item.category,
+                item.rank,
+                item.player_id,
+                item.player_name,
+                item.team,
+                item.stat_value,
+                item.display_value,
+                item.headshot_url,
+            )
+            for item in items
+        ]
+        with self._lock:
+            conn = self._ensure_open()
+            for cat in categories:
+                conn.execute("DELETE FROM season_leaders WHERE category = ?", [cat])
+            conn.executemany(
+                """
+                INSERT OR REPLACE INTO season_leaders (
+                    category, rank, player_id, player_name, team,
+                    stat_value, display_value, headshot_url
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                rows,
+            )
+        return len(rows)
+
+    def upsert_upcoming_schedule(self, games: Iterable[UpcomingGame]) -> int:
+        items = list(games)
+        rows = [
+            (
+                g.game_id,
+                g.game_date,
+                g.tipoff_label,
+                g.home_team,
+                g.away_team,
+                g.home_team_name,
+                g.away_team_name,
+                g.broadcast,
+            )
+            for g in items
+        ]
+        with self._lock:
+            conn = self._ensure_open()
+            conn.execute("DELETE FROM upcoming_schedule")
+            if rows:
+                conn.executemany(
+                    """
+                    INSERT OR REPLACE INTO upcoming_schedule (
+                        game_id, game_date, tipoff_label, home_team, away_team,
+                        home_team_name, away_team_name, broadcast
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    rows,
+                )
         return len(rows)
 
     def upsert_play_by_play(self, events: Iterable[PlayByPlayEvent]) -> int:
@@ -1441,3 +1608,83 @@ class NBAWarehouse:
                 """
             )
         return [TeamAnalytics(**r) for r in rows]
+
+    def get_season_leaders(self, category: str = "points", top_k: int = 10) -> list[SeasonLeader]:
+        """Return full-season NBA statistical leaders for a normalized Spanish/English category."""
+        norm_cat = normalize_leader_category(category)
+        limit = max(1, int(top_k))
+        with self._lock:
+            conn = self._ensure_open()
+            try:
+                cur = conn.execute(
+                    """
+                    SELECT category, rank, player_id, player_name, team,
+                           stat_value, display_value, COALESCE(headshot_url, '') AS headshot_url
+                    FROM season_leaders
+                    WHERE category = ?
+                    ORDER BY rank ASC
+                    LIMIT ?
+                    """,
+                    [norm_cat, limit],
+                )
+                cols = [desc[0] for desc in cur.description]
+                rows = [dict(zip(cols, row)) for row in cur.fetchall()]
+            except (duckdb.CatalogException, duckdb.BinderException):
+                return []
+        return [SeasonLeader(**r) for r in rows]
+
+    def get_upcoming_schedule(
+        self,
+        team: str | None = None,
+        days_ahead: int = 3,
+    ) -> list[UpcomingGame]:
+        """Return upcoming scheduled NBA games ordered by date and game_id."""
+        team_code = normalize_team_code(team) if team else None
+        n_days = max(1, int(days_ahead))
+        with self._lock:
+            conn = self._ensure_open()
+            try:
+                if team_code:
+                    cur = conn.execute(
+                        """
+                        WITH allowed_dates AS (
+                            SELECT DISTINCT game_date
+                            FROM upcoming_schedule
+                            ORDER BY game_date ASC
+                            LIMIT ?
+                        )
+                        SELECT u.game_id, u.game_date,
+                               COALESCE(u.tipoff_label, '') AS tipoff_label,
+                               u.home_team, u.away_team, u.home_team_name, u.away_team_name,
+                               COALESCE(u.broadcast, '') AS broadcast
+                        FROM upcoming_schedule u
+                        JOIN allowed_dates d ON u.game_date = d.game_date
+                        WHERE UPPER(u.home_team) = ? OR UPPER(u.away_team) = ?
+                        ORDER BY u.game_date ASC, u.game_id ASC
+                        """,
+                        [n_days, team_code, team_code],
+                    )
+                else:
+                    cur = conn.execute(
+                        """
+                        WITH allowed_dates AS (
+                            SELECT DISTINCT game_date
+                            FROM upcoming_schedule
+                            ORDER BY game_date ASC
+                            LIMIT ?
+                        )
+                        SELECT u.game_id, u.game_date,
+                               COALESCE(u.tipoff_label, '') AS tipoff_label,
+                               u.home_team, u.away_team, u.home_team_name, u.away_team_name,
+                               COALESCE(u.broadcast, '') AS broadcast
+                        FROM upcoming_schedule u
+                        JOIN allowed_dates d ON u.game_date = d.game_date
+                        ORDER BY u.game_date ASC, u.game_id ASC
+                        """,
+                        [n_days],
+                    )
+                cols = [desc[0] for desc in cur.description]
+                rows = [dict(zip(cols, row)) for row in cur.fetchall()]
+            except (duckdb.CatalogException, duckdb.BinderException):
+                return []
+        return [UpcomingGame(**r) for r in rows]

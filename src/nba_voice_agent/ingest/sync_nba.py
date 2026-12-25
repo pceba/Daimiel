@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import email.utils
+import hashlib
 import json
 import re
 import time
+import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -18,7 +21,9 @@ from nba_voice_agent.schemas import (
     GameSummary,
     PlayByPlayEvent,
     PlayerBoxScore,
+    SeasonLeader,
     TeamAnalytics,
+    UpcomingGame,
 )
 from nba_voice_agent.warehouse import (
     NBAWarehouse,
@@ -27,12 +32,96 @@ from nba_voice_agent.warehouse import (
     compute_game_score,
     compute_ts_pct,
     normalize_team_code,
+    normalize_text,
 )
 
 ESPN_SCOREBOARD_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard"
 ESPN_SUMMARY_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary"
 ESPN_NEWS_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news"
 ESPN_STANDINGS_URL = "https://site.api.espn.com/apis/v2/sports/basketball/nba/standings"
+ESPN_LEADERS_URL = "https://site.api.espn.com/apis/site/v3/sports/basketball/nba/leaders"
+ESPN_RSS_URL = "https://www.espn.com/espn/rss/nba/news"
+CBS_RSS_URL = "https://www.cbssports.com/rss/headlines/nba/"
+
+ESPN_LEADER_CATEGORY_MAP: dict[str, str] = {
+    "pointsPerGame": "points",
+    "reboundsPerGame": "rebounds",
+    "assistsPerGame": "assists",
+    "stealsPerGame": "steals",
+    "blocksPerGame": "blocks",
+    "3PointsMadePerGame": "three_pointers",
+    "fieldGoalPercentage": "fg_pct",
+    "3PointPct": "fg3_pct",
+    "PER": "per",
+}
+
+# Unambiguous team keywords for clean RSS entity detection (excludes short 2-3 letter codes)
+RSS_TEAM_KEYWORDS: list[tuple[str, str]] = [
+    ("boston", "BOS"),
+    ("celtics", "BOS"),
+    ("new york", "NYK"),
+    ("knicks", "NYK"),
+    ("denver", "DEN"),
+    ("nuggets", "DEN"),
+    ("los angeles lakers", "LAL"),
+    ("lakers", "LAL"),
+    ("oklahoma city", "OKC"),
+    ("thunder", "OKC"),
+    ("san antonio", "SAS"),
+    ("spurs", "SAS"),
+    ("dallas", "DAL"),
+    ("mavericks", "DAL"),
+    ("mavs", "DAL"),
+    ("golden state", "GSW"),
+    ("warriors", "GSW"),
+    ("milwaukee", "MIL"),
+    ("bucks", "MIL"),
+    ("philadelphia", "PHI"),
+    ("sixers", "PHI"),
+    ("76ers", "PHI"),
+    ("cleveland", "CLE"),
+    ("cavaliers", "CLE"),
+    ("cavs", "CLE"),
+    ("orlando", "ORL"),
+    ("magic", "ORL"),
+    ("miami", "MIA"),
+    ("heat", "MIA"),
+    ("phoenix", "PHX"),
+    ("suns", "PHX"),
+    ("minnesota", "MIN"),
+    ("timberwolves", "MIN"),
+    ("wolves", "MIN"),
+    ("indiana", "IND"),
+    ("pacers", "IND"),
+    ("houston", "HOU"),
+    ("rockets", "HOU"),
+    ("memphis", "MEM"),
+    ("grizzlies", "MEM"),
+    ("sacramento", "SAC"),
+    ("kings", "SAC"),
+    ("clippers", "LAC"),
+    ("atlanta", "ATL"),
+    ("hawks", "ATL"),
+    ("chicago", "CHI"),
+    ("bulls", "CHI"),
+    ("brooklyn", "BKN"),
+    ("nets", "BKN"),
+    ("toronto", "TOR"),
+    ("raptors", "TOR"),
+    ("detroit", "DET"),
+    ("pistons", "DET"),
+    ("charlotte", "CHA"),
+    ("hornets", "CHA"),
+    ("washington", "WAS"),
+    ("wizards", "WAS"),
+    ("new orleans", "NOP"),
+    ("pelicans", "NOP"),
+    ("portland", "POR"),
+    ("trail blazers", "POR"),
+    ("blazers", "POR"),
+    ("utah", "UTA"),
+    ("jazz", "UTA"),
+]
 
 ESPN_HEADERS = {
     "User-Agent": "nba-voice-agent/0.1 (+https://github.com/nba-voice-agent)",
@@ -71,7 +160,7 @@ def _safe_int(value: Any, default: int = 0) -> int:
     if value is None:
         return default
     s = str(value).strip()
-    if not s or s in {"--", "DNP", "N/A"}:
+    if not s or s in {"-", "--", "DNP", "N/A"}:
         return default
     try:
         return int(float(s.replace("+", "")))
@@ -83,7 +172,7 @@ def _safe_float(value: Any, default: float = 0.0) -> float:
     if value is None:
         return default
     s = str(value).strip()
-    if not s or s in {"--", "DNP", "N/A"}:
+    if not s or s in {"-", "--", "DNP", "N/A"}:
         return default
     if ":" in s:
         # Handle MM:SS minutes format
@@ -163,6 +252,11 @@ def _parse_standings(payload: dict[str, Any]) -> list[TeamAnalytics]:
 
             last_10 = str(stats_map.get("Last Ten Games", stats_map.get("lastTen", "5-5")))
             streak = str(stats_map.get("streak", "W1"))
+            games_behind = round(_safe_float(stats_map.get("gamesBehind"), 0.0), 1)
+            home_record = str(stats_map.get("Home", stats_map.get("home", "")) or "").strip()
+            away_record = str(
+                stats_map.get("Road", stats_map.get("road", stats_map.get("Away", ""))) or ""
+            ).strip()
 
             parsed_conf.append(
                 {
@@ -178,11 +272,20 @@ def _parse_standings(payload: dict[str, Any]) -> list[TeamAnalytics]:
                     "pace": pace,
                     "last_10": last_10,
                     "streak": streak,
+                    "games_behind": games_behind,
+                    "home_record": home_record,
+                    "away_record": away_record,
                 }
             )
 
         parsed_conf.sort(key=lambda r: (-r["win_pct"], -r["wins"], -r["net_rtg"]))
         for rank_idx, row in enumerate(parsed_conf, start=1):
+            if rank_idx <= 6:
+                playoff_zone = "PLAYOFFS"
+            elif rank_idx <= 10:
+                playoff_zone = "PLAY_IN"
+            else:
+                playoff_zone = "LOTTERY"
             results.append(
                 TeamAnalytics(
                     team=row["team"],
@@ -202,9 +305,221 @@ def _parse_standings(payload: dict[str, Any]) -> list[TeamAnalytics]:
                     ftr=0.240,
                     last_10=row["last_10"],
                     streak=row["streak"],
+                    games_behind=row["games_behind"],
+                    home_record=row["home_record"],
+                    away_record=row["away_record"],
+                    playoff_zone=playoff_zone,  # type: ignore[arg-type]
                 )
             )
     return results
+
+
+def _parse_season_leaders(payload: dict[str, Any], top_k: int = 10) -> list[SeasonLeader]:
+    """Parse ESPN v3 NBA season leaders payload into SeasonLeader rows."""
+    leaders_container = payload.get("leaders")
+    if isinstance(leaders_container, dict):
+        categories = leaders_container.get("categories", []) or []
+    else:
+        categories = payload.get("categories", []) or []
+
+    results: list[SeasonLeader] = []
+    for cat in categories:
+        raw_name = str(cat.get("name", "")).strip()
+        canonical_cat = ESPN_LEADER_CATEGORY_MAP.get(raw_name)
+        if not canonical_cat:
+            continue
+
+        entries = (cat.get("leaders", []) or [])[: max(1, int(top_k))]
+        for rank_idx, entry in enumerate(entries, start=1):
+            athlete = entry.get("athlete", {}) or {}
+            player_id = str(athlete.get("id", "")).strip()
+            player_name = str(
+                athlete.get("displayName", "") or athlete.get("shortName", "")
+            ).strip()
+            if not player_id or not player_name:
+                continue
+
+            team_obj = entry.get("team") or athlete.get("team") or {}
+            raw_team = str(team_obj.get("abbreviation", "")).upper()
+            team_code = normalize_team_code(raw_team) or raw_team
+
+            headshot_raw = athlete.get("headshot")
+            if isinstance(headshot_raw, dict):
+                headshot_url = str(headshot_raw.get("href", "")).strip()
+            elif isinstance(headshot_raw, str):
+                headshot_url = headshot_raw.strip()
+            else:
+                headshot_url = ""
+
+            raw_val = _safe_float(entry.get("value"), 0.0)
+            raw_disp = str(entry.get("displayValue", "")).strip()
+
+            if canonical_cat == "fg3_pct" and 0.0 < raw_val <= 1.0:
+                stat_value = round(raw_val * 100.0, 1)
+                display_value = f"{stat_value:.1f}%"
+            elif canonical_cat in {"fg_pct", "fg3_pct"}:
+                stat_value = round(raw_val, 1)
+                display_value = raw_disp if raw_disp.endswith("%") else f"{stat_value:.1f}%"
+            else:
+                stat_value = round(raw_val, 1)
+                display_value = raw_disp or f"{stat_value:.1f}"
+
+            results.append(
+                SeasonLeader(
+                    category=canonical_cat,
+                    rank=rank_idx,
+                    player_id=player_id,
+                    player_name=player_name,
+                    team=team_code,
+                    stat_value=stat_value,
+                    display_value=display_value,
+                    headshot_url=headshot_url,
+                )
+            )
+    return results
+
+
+def _parse_upcoming_scoreboard(payload: dict[str, Any], game_date: str) -> list[UpcomingGame]:
+    """Parse ESPN scoreboard JSON for upcoming dates without fetching per-game summaries."""
+    games: list[UpcomingGame] = []
+    for ev in payload.get("events", []) or []:
+        event_id = str(ev.get("id", "")).strip()
+        if not event_id:
+            continue
+        competitions = ev.get("competitions", []) or []
+        if not competitions:
+            continue
+        comp = competitions[0]
+
+        status_type = comp.get("status", {}).get("type", {}) or {}
+        status_state = str(status_type.get("state", "")).lower()
+        if status_state == "post":
+            continue
+
+        competitors = comp.get("competitors", []) or []
+        home_comp = next((c for c in competitors if c.get("homeAway") == "home"), None)
+        away_comp = next((c for c in competitors if c.get("homeAway") == "away"), None)
+        if not home_comp or not away_comp:
+            continue
+
+        home_raw = str(home_comp.get("team", {}).get("abbreviation", "")).upper()
+        away_raw = str(away_comp.get("team", {}).get("abbreviation", "")).upper()
+        home_team = normalize_team_code(home_raw) or home_raw
+        away_team = normalize_team_code(away_raw) or away_raw
+        home_name = str(home_comp.get("team", {}).get("displayName", home_team))
+        away_name = str(away_comp.get("team", {}).get("displayName", away_team))
+
+        tipoff_label = str(
+            status_type.get("shortDetail", "") or status_type.get("detail", "")
+        ).strip()
+
+        national_names: list[str] = []
+        other_names: list[str] = []
+        for bc in comp.get("broadcasts", []) or []:
+            market = str(bc.get("market", "")).lower()
+            names = [str(n).strip() for n in (bc.get("names", []) or []) if str(n).strip()]
+            if market == "national":
+                for n in names:
+                    if n not in national_names:
+                        national_names.append(n)
+            else:
+                for n in names:
+                    if n not in other_names:
+                        other_names.append(n)
+        chosen = national_names or other_names
+        broadcast = ", ".join(chosen[:3])
+
+        games.append(
+            UpcomingGame(
+                game_id=event_id,
+                game_date=game_date,
+                tipoff_label=tipoff_label,
+                home_team=home_team,
+                away_team=away_team,
+                home_team_name=home_name,
+                away_team_name=away_name,
+                broadcast=broadcast,
+            )
+        )
+    return games
+
+
+def _detect_teams_in_text(text: str) -> list[str]:
+    """Detect canonical NBA team codes mentioned in free-form news headlines/descriptions."""
+    norm = normalize_text(text)
+    if not norm:
+        return []
+    found: list[str] = []
+    for keyword, code in RSS_TEAM_KEYWORDS:
+        if code in found:
+            continue
+        if re.search(rf"\b{re.escape(keyword)}\b", norm):
+            found.append(code)
+    return found
+
+
+def _parse_rss_date(raw_date: str, default_date: str) -> str:
+    cleaned = (raw_date or "").strip()
+    if not cleaned:
+        return default_date
+    try:
+        dt = email.utils.parsedate_to_datetime(cleaned)
+        return dt.strftime("%Y-%m-%d")
+    except Exception:
+        return default_date
+
+
+def _parse_rss_feed(
+    xml_text: str,
+    source: str,
+    default_date: str,
+    limit: int = 25,
+) -> list[CorpusDocument]:
+    """Parse an RSS XML feed into CorpusDocument news items using stdlib ElementTree."""
+    root = ET.fromstring(xml_text)
+    docs: list[CorpusDocument] = []
+    for item in root.findall(".//item")[: max(1, int(limit))]:
+        title = _strip_html(item.findtext("title") or "")
+        desc = _strip_html(item.findtext("description") or "")
+        if not title:
+            continue
+        body = desc or title
+        guid = (item.findtext("guid") or item.findtext("link") or title).strip()
+        pub_date = _parse_rss_date(item.findtext("pubDate") or "", default_date=default_date)
+        digest = hashlib.sha1(guid.encode("utf-8")).hexdigest()[:12]
+        teams = _detect_teams_in_text(f"{title} {body}")
+        docs.append(
+            CorpusDocument(
+                doc_id=f"{source}_{digest}",
+                doc_type="news",
+                game_date=pub_date,
+                teams=teams,
+                players=[],
+                title=title,
+                text=body[:2400],
+                source=source,
+            )
+        )
+    return docs
+
+
+def _fetch_rss_documents(
+    client: httpx.Client,
+    url: str,
+    source: str,
+    default_date: str,
+    limit: int = 25,
+) -> list[CorpusDocument]:
+    """Fetch and parse an NBA RSS feed with standard headers."""
+    resp = client.get(
+        url,
+        headers={
+            "User-Agent": ESPN_HEADERS["User-Agent"],
+            "Accept": "application/rss+xml, application/xml, text/xml",
+        },
+    )
+    resp.raise_for_status()
+    return _parse_rss_feed(resp.text, source=source, default_date=default_date, limit=limit)
 
 
 def _parse_event_summary(
@@ -561,7 +876,16 @@ def sync_nba_data(
     all_boxes: list[PlayerBoxScore] = []
     all_pbp: list[PlayByPlayEvent] = []
     all_teams: list[TeamAnalytics] = []
+    all_leaders: list[SeasonLeader] = []
+    all_upcoming: list[UpcomingGame] = []
+    upcoming_fetched = False
     docs_by_id: dict[str, CorpusDocument] = {}
+
+    default_iso = (
+        f"{target_dates[0][:4]}-{target_dates[0][4:6]}-{target_dates[0][6:8]}"
+        if target_dates
+        else datetime.now(UTC).strftime("%Y-%m-%d")
+    )
 
     with httpx.Client(timeout=httpx.Timeout(timeout_seconds), follow_redirects=True) as client:
         # 1. Standings
@@ -596,18 +920,46 @@ def sync_nba_data(
                 for doc in docs:
                     docs_by_id[doc.doc_id] = doc
 
-        # 3. League news
+        # 3. Full-season NBA statistical leaders
+        try:
+            leaders_json = _fetch_json(client, ESPN_LEADERS_URL)
+            all_leaders = _parse_season_leaders(leaders_json, top_k=10)
+        except Exception:
+            all_leaders = []
+
+        # 4. Upcoming 3-day schedule (scoreboard JSON only, no per-game summary calls)
+        today_utc = datetime.now(UTC).date()
+        for offset in (1, 2, 3):
+            fut_date = today_utc + timedelta(days=offset)
+            fut_yyyymmdd = fut_date.strftime("%Y%m%d")
+            fut_iso = fut_date.strftime("%Y-%m-%d")
+            try:
+                fut_sb = _fetch_json(client, ESPN_SCOREBOARD_URL, params={"dates": fut_yyyymmdd})
+                all_upcoming.extend(_parse_upcoming_scoreboard(fut_sb, game_date=fut_iso))
+                upcoming_fetched = True
+            except Exception:
+                continue
+
+        # 5. League news JSON + ESPN & CBS NBA RSS feeds
         try:
             news_json = _fetch_json(client, ESPN_NEWS_URL, params={"limit": 25})
-            default_iso = (
-                f"{target_dates[0][:4]}-{target_dates[0][4:6]}-{target_dates[0][6:8]}"
-                if target_dates
-                else datetime.now(UTC).strftime("%Y-%m-%d")
-            )
             for doc in _parse_news(news_json, default_date=default_iso):
                 docs_by_id[doc.doc_id] = doc
         except Exception:
             pass
+
+        for rss_url, rss_source in ((ESPN_RSS_URL, "espn_rss"), (CBS_RSS_URL, "cbs_rss")):
+            try:
+                for doc in _fetch_rss_documents(
+                    client,
+                    url=rss_url,
+                    source=rss_source,
+                    default_date=default_iso,
+                    limit=25,
+                ):
+                    docs_by_id[doc.doc_id] = doc
+            except Exception:
+                continue
 
     with NBAWarehouse(db_path=db_path, read_only=False) as wh:
         wh.init_schema()
@@ -615,6 +967,8 @@ def sync_nba_data(
         n_boxes = wh.upsert_box_scores(all_boxes)
         n_teams = wh.upsert_team_analytics(all_teams)
         n_pbp = wh.upsert_play_by_play(all_pbp)
+        n_leaders = wh.upsert_season_leaders(all_leaders)
+        n_upcoming = wh.upsert_upcoming_schedule(all_upcoming) if upcoming_fetched else 0
 
     # Merge with existing corpus JSONL if present so repeated syncs keep prior docs
     existing_docs: dict[str, CorpusDocument] = {}
@@ -639,6 +993,8 @@ def sync_nba_data(
         "player_box_scores": n_boxes,
         "team_analytics": n_teams,
         "play_by_play": n_pbp,
+        "season_leaders": n_leaders,
+        "upcoming_schedule": n_upcoming,
         "corpus_documents": len(existing_docs),
     }
 

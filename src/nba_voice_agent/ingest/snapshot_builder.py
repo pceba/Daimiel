@@ -12,7 +12,9 @@ from nba_voice_agent.schemas import (
     GameSummary,
     PlayByPlayEvent,
     PlayerBoxScore,
+    SeasonLeader,
     TeamAnalytics,
+    UpcomingGame,
 )
 from nba_voice_agent.warehouse import (
     NBAWarehouse,
@@ -183,6 +185,10 @@ def _build_team_analytics() -> list[TeamAnalytics]:
             ftr=0.238,
             last_10="8-2",
             streak="W4",
+            games_behind=0.0,
+            home_record="13-2",
+            away_record="10-3",
+            playoff_zone="PLAYOFFS",
         ),
         TeamAnalytics(
             team="CLE",
@@ -202,6 +208,10 @@ def _build_team_analytics() -> list[TeamAnalytics]:
             ftr=0.229,
             last_10="8-2",
             streak="W3",
+            games_behind=1.0,
+            home_record="12-2",
+            away_record="10-4",
+            playoff_zone="PLAYOFFS",
         ),
         TeamAnalytics(
             team="NYK",
@@ -221,6 +231,10 @@ def _build_team_analytics() -> list[TeamAnalytics]:
             ftr=0.244,
             last_10="7-3",
             streak="L1",
+            games_behind=4.0,
+            home_record="11-3",
+            away_record="8-6",
+            playoff_zone="PLAYOFFS",
         ),
         TeamAnalytics(
             team="PHI",
@@ -240,6 +254,10 @@ def _build_team_analytics() -> list[TeamAnalytics]:
             ftr=0.268,
             last_10="6-4",
             streak="L1",
+            games_behind=6.0,
+            home_record="10-4",
+            away_record="7-7",
+            playoff_zone="PLAYOFFS",
         ),
         TeamAnalytics(
             team="ORL",
@@ -259,6 +277,10 @@ def _build_team_analytics() -> list[TeamAnalytics]:
             ftr=0.279,
             last_10="6-4",
             streak="W2",
+            games_behind=6.5,
+            home_record="11-4",
+            away_record="6-8",
+            playoff_zone="PLAYOFFS",
         ),
         TeamAnalytics(
             team="MIL",
@@ -278,6 +300,10 @@ def _build_team_analytics() -> list[TeamAnalytics]:
             ftr=0.256,
             last_10="7-3",
             streak="W2",
+            games_behind=8.0,
+            home_record="9-5",
+            away_record="6-8",
+            playoff_zone="PLAYOFFS",
         ),
         # Western Conference (6 teams)
         TeamAnalytics(
@@ -298,6 +324,10 @@ def _build_team_analytics() -> list[TeamAnalytics]:
             ftr=0.241,
             last_10="9-1",
             streak="W5",
+            games_behind=0.0,
+            home_record="13-2",
+            away_record="10-3",
+            playoff_zone="PLAYOFFS",
         ),
         TeamAnalytics(
             team="DEN",
@@ -317,6 +347,10 @@ def _build_team_analytics() -> list[TeamAnalytics]:
             ftr=0.248,
             last_10="7-3",
             streak="W3",
+            games_behind=4.0,
+            home_record="11-3",
+            away_record="8-6",
+            playoff_zone="PLAYOFFS",
         ),
         TeamAnalytics(
             team="DAL",
@@ -336,6 +370,10 @@ def _build_team_analytics() -> list[TeamAnalytics]:
             ftr=0.252,
             last_10="7-3",
             streak="W2",
+            games_behind=4.5,
+            home_record="11-4",
+            away_record="8-6",
+            playoff_zone="PLAYOFFS",
         ),
         TeamAnalytics(
             team="LAL",
@@ -355,6 +393,10 @@ def _build_team_analytics() -> list[TeamAnalytics]:
             ftr=0.264,
             last_10="5-5",
             streak="L1",
+            games_behind=6.0,
+            home_record="10-4",
+            away_record="7-7",
+            playoff_zone="PLAYOFFS",
         ),
         TeamAnalytics(
             team="GSW",
@@ -374,6 +416,10 @@ def _build_team_analytics() -> list[TeamAnalytics]:
             ftr=0.219,
             last_10="5-5",
             streak="L2",
+            games_behind=7.0,
+            home_record="9-5",
+            away_record="7-7",
+            playoff_zone="PLAYOFFS",
         ),
         TeamAnalytics(
             team="SAS",
@@ -393,6 +439,82 @@ def _build_team_analytics() -> list[TeamAnalytics]:
             ftr=0.233,
             last_10="6-4",
             streak="L1",
+            games_behind=8.0,
+            home_record="9-5",
+            away_record="6-8",
+            playoff_zone="PLAYOFFS",
+        ),
+    ]
+
+
+def _build_season_leaders() -> list[SeasonLeader]:
+    """Build deterministic top-5 season leaders across 5 core NBA statistical categories."""
+    return [
+        # Points per game
+        SeasonLeader(category="points", rank=1, player_id="p_luka", player_name="Luka Doncic", team="DAL", stat_value=33.8, display_value="33.8"),
+        SeasonLeader(category="points", rank=2, player_id="p_sga", player_name="Shai Gilgeous-Alexander", team="OKC", stat_value=32.1, display_value="32.1"),
+        SeasonLeader(category="points", rank=3, player_id="p_giannis", player_name="Giannis Antetokounmpo", team="MIL", stat_value=31.4, display_value="31.4"),
+        SeasonLeader(category="points", rank=4, player_id="p_tatum", player_name="Jayson Tatum", team="BOS", stat_value=30.6, display_value="30.6"),
+        SeasonLeader(category="points", rank=5, player_id="p_jokic", player_name="Nikola Jokic", team="DEN", stat_value=29.8, display_value="29.8"),
+        # Rebounds per game
+        SeasonLeader(category="rebounds", rank=1, player_id="p_jokic", player_name="Nikola Jokic", team="DEN", stat_value=13.2, display_value="13.2"),
+        SeasonLeader(category="rebounds", rank=2, player_id="p_kat", player_name="Karl-Anthony Towns", team="NYK", stat_value=12.8, display_value="12.8"),
+        SeasonLeader(category="rebounds", rank=3, player_id="p_ad", player_name="Anthony Davis", team="LAL", stat_value=12.3, display_value="12.3"),
+        SeasonLeader(category="rebounds", rank=4, player_id="p_giannis", player_name="Giannis Antetokounmpo", team="MIL", stat_value=11.9, display_value="11.9"),
+        SeasonLeader(category="rebounds", rank=5, player_id="p_wemby", player_name="Victor Wembanyama", team="SAS", stat_value=11.4, display_value="11.4"),
+        # Assists per game
+        SeasonLeader(category="assists", rank=1, player_id="p_jokic", player_name="Nikola Jokic", team="DEN", stat_value=10.2, display_value="10.2"),
+        SeasonLeader(category="assists", rank=2, player_id="p_luka", player_name="Luka Doncic", team="DAL", stat_value=9.1, display_value="9.1"),
+        SeasonLeader(category="assists", rank=3, player_id="p_lebron", player_name="LeBron James", team="LAL", stat_value=8.6, display_value="8.6"),
+        SeasonLeader(category="assists", rank=4, player_id="p_brunson", player_name="Jalen Brunson", team="NYK", stat_value=7.9, display_value="7.9"),
+        SeasonLeader(category="assists", rank=5, player_id="p_fox", player_name="De'Aaron Fox", team="SAS", stat_value=7.6, display_value="7.6"),
+        # Three-pointers made per game
+        SeasonLeader(category="three_pointers", rank=1, player_id="p_curry", player_name="Stephen Curry", team="GSW", stat_value=5.1, display_value="5.1"),
+        SeasonLeader(category="three_pointers", rank=2, player_id="p_luka", player_name="Luka Doncic", team="DAL", stat_value=4.3, display_value="4.3"),
+        SeasonLeader(category="three_pointers", rank=3, player_id="p_tatum", player_name="Jayson Tatum", team="BOS", stat_value=4.0, display_value="4.0"),
+        SeasonLeader(category="three_pointers", rank=4, player_id="p_dame", player_name="Damian Lillard", team="MIL", stat_value=3.8, display_value="3.8"),
+        SeasonLeader(category="three_pointers", rank=5, player_id="p_maxey", player_name="Tyrese Maxey", team="PHI", stat_value=3.6, display_value="3.6"),
+        # Blocks per game
+        SeasonLeader(category="blocks", rank=1, player_id="p_wemby", player_name="Victor Wembanyama", team="SAS", stat_value=4.2, display_value="4.2"),
+        SeasonLeader(category="blocks", rank=2, player_id="p_ad", player_name="Anthony Davis", team="LAL", stat_value=2.8, display_value="2.8"),
+        SeasonLeader(category="blocks", rank=3, player_id="p_chet", player_name="Chet Holmgren", team="OKC", stat_value=2.6, display_value="2.6"),
+        SeasonLeader(category="blocks", rank=4, player_id="p_blopez", player_name="Brook Lopez", team="MIL", stat_value=2.3, display_value="2.3"),
+        SeasonLeader(category="blocks", rank=5, player_id="p_lively", player_name="Dereck Lively II", team="DAL", stat_value=1.9, display_value="1.9"),
+    ]
+
+
+def _build_upcoming_schedule() -> list[UpcomingGame]:
+    """Build 3 deterministic Christmas Day (2026-12-25) upcoming matchups."""
+    return [
+        UpcomingGame(
+            game_id="20261225_BOS_PHI",
+            game_date="2026-12-25",
+            tipoff_label="12/25 - 5:00 PM EST",
+            home_team="BOS",
+            away_team="PHI",
+            home_team_name=TEAM_FULL_NAMES["BOS"],
+            away_team_name=TEAM_FULL_NAMES["PHI"],
+            broadcast="ABC, ESPN",
+        ),
+        UpcomingGame(
+            game_id="20261225_GSW_LAL",
+            game_date="2026-12-25",
+            tipoff_label="12/25 - 8:00 PM EST",
+            home_team="GSW",
+            away_team="LAL",
+            home_team_name=TEAM_FULL_NAMES["GSW"],
+            away_team_name=TEAM_FULL_NAMES["LAL"],
+            broadcast="ABC, ESPN",
+        ),
+        UpcomingGame(
+            game_id="20261225_DEN_OKC",
+            game_date="2026-12-25",
+            tipoff_label="12/25 - 10:30 PM EST",
+            home_team="DEN",
+            away_team="OKC",
+            home_team_name=TEAM_FULL_NAMES["DEN"],
+            away_team_name=TEAM_FULL_NAMES["OKC"],
+            broadcast="ESPN",
         ),
     ]
 
@@ -998,6 +1120,8 @@ def build_eval_snapshot(
     flagship_boxes = _build_flagship_box_scores()
     prior_games, prior_boxes = _build_prior_history()
     team_analytics = _build_team_analytics()
+    season_leaders = _build_season_leaders()
+    upcoming_schedule = _build_upcoming_schedule()
     clutch_pbp = _build_clutch_pbp()
     corpus_docs = _build_eval_corpus()
 
@@ -1007,6 +1131,8 @@ def build_eval_snapshot(
         n_boxes = wh.upsert_box_scores(prior_boxes + flagship_boxes)
         n_teams = wh.upsert_team_analytics(team_analytics)
         n_pbp = wh.upsert_play_by_play(clutch_pbp)
+        n_leaders = wh.upsert_season_leaders(season_leaders)
+        n_upcoming = wh.upsert_upcoming_schedule(upcoming_schedule)
 
     with corpus_path.open("w", encoding="utf-8") as fh:
         for doc in corpus_docs:
@@ -1018,6 +1144,8 @@ def build_eval_snapshot(
         "player_box_scores": n_boxes,
         "team_analytics": n_teams,
         "play_by_play": n_pbp,
+        "season_leaders": n_leaders,
+        "upcoming_schedule": n_upcoming,
         "corpus_documents": len(corpus_docs),
     }
 

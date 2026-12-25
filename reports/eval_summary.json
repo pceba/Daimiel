@@ -1,6 +1,6 @@
 {
   "available": true,
-  "generated_at_utc": "2026-12-25T18:06:28.307071+00:00",
+  "generated_at_utc": "2026-12-25T23:48:21.429648+00:00",
   "dataset_size": 37,
   "variants": [
     {
@@ -12,9 +12,9 @@
       "grounding_pass_rate": 0.0,
       "abstention_f1": 0.0,
       "voice_compliance_rate": 1.0,
-      "p50_ttfa_ms": 0.22,
-      "p95_ttfa_ms": 0.28,
-      "p50_total_ms": 0.47,
+      "p50_ttfa_ms": 0.41,
+      "p95_ttfa_ms": 0.72,
+      "p50_total_ms": 0.94,
       "cases": [
         {
           "case_id": "recap_01_morning_es",
@@ -25,8 +25,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.26,
-          "total_ms": 2.09,
+          "ttfa_ms": 0.72,
+          "total_ms": 5.98,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -39,8 +39,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.26,
-          "total_ms": 0.59,
+          "ttfa_ms": 0.68,
+          "total_ms": 1.56,
           "answer": "Without live NBA tool access, I would estimate a tight game around 112 to 107 with roughly 26 points from the leading scorer.",
           "tools_called": []
         },
@@ -53,8 +53,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.21,
-          "total_ms": 0.49,
+          "ttfa_ms": 0.58,
+          "total_ms": 1.36,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -67,8 +67,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.19,
-          "total_ms": 0.44,
+          "ttfa_ms": 0.5,
+          "total_ms": 1.02,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -81,8 +81,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.17,
-          "total_ms": 0.41,
+          "ttfa_ms": 0.3,
+          "total_ms": 0.77,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -95,8 +95,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.22,
-          "total_ms": 0.46,
+          "ttfa_ms": 0.35,
+          "total_ms": 0.78,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -109,8 +109,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.25,
-          "total_ms": 0.5,
+          "ttfa_ms": 0.37,
+          "total_ms": 0.79,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -123,8 +123,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.23,
-          "total_ms": 0.53,
+          "ttfa_ms": 0.38,
+          "total_ms": 0.82,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -137,8 +137,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.23,
-          "total_ms": 0.48,
+          "ttfa_ms": 0.36,
+          "total_ms": 0.78,
           "answer": "Without live NBA tool access, I would estimate a tight game around 112 to 107 with roughly 26 points from the leading scorer.",
           "tools_called": []
         },
@@ -151,8 +151,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.25,
-          "total_ms": 0.5,
+          "ttfa_ms": 0.41,
+          "total_ms": 0.83,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -165,8 +165,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.28,
-          "total_ms": 0.52,
+          "ttfa_ms": 0.54,
+          "total_ms": 1.22,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -179,8 +179,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.25,
-          "total_ms": 0.51,
+          "ttfa_ms": 0.59,
+          "total_ms": 1.28,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -193,8 +193,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.21,
-          "total_ms": 0.46,
+          "ttfa_ms": 0.59,
+          "total_ms": 1.07,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -207,8 +207,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.29,
-          "total_ms": 0.54,
+          "ttfa_ms": 0.84,
+          "total_ms": 1.57,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -221,8 +221,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.24,
-          "total_ms": 0.5,
+          "ttfa_ms": 0.73,
+          "total_ms": 1.49,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -235,8 +235,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.23,
-          "total_ms": 0.47,
+          "ttfa_ms": 0.67,
+          "total_ms": 1.41,
           "answer": "Without live NBA tool access, I would estimate a tight game around 112 to 107 with roughly 26 points from the leading scorer.",
           "tools_called": []
         },
@@ -249,8 +249,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.18,
-          "total_ms": 0.45,
+          "ttfa_ms": 0.48,
+          "total_ms": 1.27,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -263,8 +263,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.15,
-          "total_ms": 0.38,
+          "ttfa_ms": 0.37,
+          "total_ms": 0.85,
           "answer": "Without live NBA tool access, I would estimate a tight game around 112 to 107 with roughly 26 points from the leading scorer.",
           "tools_called": []
         },
@@ -277,8 +277,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.26,
-          "total_ms": 0.53,
+          "ttfa_ms": 0.42,
+          "total_ms": 0.86,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -291,8 +291,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.19,
-          "total_ms": 0.46,
+          "ttfa_ms": 0.33,
+          "total_ms": 0.75,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -305,8 +305,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.22,
-          "total_ms": 0.45,
+          "ttfa_ms": 0.37,
+          "total_ms": 0.8,
           "answer": "Without live NBA tool access, I would estimate a tight game around 112 to 107 with roughly 26 points from the leading scorer.",
           "tools_called": []
         },
@@ -319,8 +319,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.23,
-          "total_ms": 0.48,
+          "ttfa_ms": 0.5,
+          "total_ms": 1.18,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -333,8 +333,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.24,
-          "total_ms": 0.48,
+          "ttfa_ms": 0.63,
+          "total_ms": 1.33,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -347,8 +347,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.21,
-          "total_ms": 0.45,
+          "ttfa_ms": 0.43,
+          "total_ms": 0.88,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -361,8 +361,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.23,
-          "total_ms": 0.48,
+          "ttfa_ms": 0.37,
+          "total_ms": 0.89,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -375,8 +375,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.24,
-          "total_ms": 0.48,
+          "ttfa_ms": 0.4,
+          "total_ms": 0.84,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -389,8 +389,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.21,
-          "total_ms": 0.45,
+          "ttfa_ms": 0.41,
+          "total_ms": 0.85,
           "answer": "Without live NBA tool access, I would estimate a tight game around 112 to 107 with roughly 26 points from the leading scorer.",
           "tools_called": []
         },
@@ -403,8 +403,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.21,
-          "total_ms": 0.47,
+          "ttfa_ms": 0.46,
+          "total_ms": 0.9,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -417,8 +417,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.15,
-          "total_ms": 0.42,
+          "ttfa_ms": 0.26,
+          "total_ms": 0.71,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -431,8 +431,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.29,
-          "total_ms": 0.59,
+          "ttfa_ms": 0.48,
+          "total_ms": 0.94,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -445,8 +445,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.15,
-          "total_ms": 0.39,
+          "ttfa_ms": 0.39,
+          "total_ms": 1.02,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -459,8 +459,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.1,
-          "total_ms": 0.37,
+          "ttfa_ms": 0.26,
+          "total_ms": 0.87,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -473,8 +473,8 @@
           "grounding_passed": false,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.09,
-          "total_ms": 0.34,
+          "ttfa_ms": 0.24,
+          "total_ms": 0.87,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -487,8 +487,8 @@
           "grounding_passed": false,
           "abstention_correct": false,
           "voice_style_ok": true,
-          "ttfa_ms": 0.14,
-          "total_ms": 0.41,
+          "ttfa_ms": 0.36,
+          "total_ms": 1.02,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -501,8 +501,8 @@
           "grounding_passed": false,
           "abstention_correct": false,
           "voice_style_ok": true,
-          "ttfa_ms": 0.13,
-          "total_ms": 0.38,
+          "ttfa_ms": 0.38,
+          "total_ms": 1.03,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -515,8 +515,8 @@
           "grounding_passed": false,
           "abstention_correct": false,
           "voice_style_ok": true,
-          "ttfa_ms": 0.18,
-          "total_ms": 0.42,
+          "ttfa_ms": 0.49,
+          "total_ms": 1.16,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         },
@@ -529,8 +529,8 @@
           "grounding_passed": false,
           "abstention_correct": false,
           "voice_style_ok": true,
-          "ttfa_ms": 0.11,
-          "total_ms": 0.35,
+          "ttfa_ms": 0.33,
+          "total_ms": 0.98,
           "answer": "Sin acceso a herramientas de la NBA, estimaría un partido igualado alrededor de 112 a 107 con unos 26 puntos del máximo anotador.",
           "tools_called": []
         }
@@ -545,9 +545,9 @@
       "grounding_pass_rate": 1.0,
       "abstention_f1": 0.5714,
       "voice_compliance_rate": 1.0,
-      "p50_ttfa_ms": 12.9,
-      "p95_ttfa_ms": 29.28,
-      "p50_total_ms": 15.07,
+      "p50_ttfa_ms": 19.37,
+      "p95_ttfa_ms": 53.12,
+      "p50_total_ms": 22.75,
       "cases": [
         {
           "case_id": "recap_01_morning_es",
@@ -558,8 +558,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 28.08,
-          "total_ms": 30.12,
+          "ttfa_ms": 53.03,
+          "total_ms": 56.29,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -575,8 +575,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 24.06,
-          "total_ms": 26.9,
+          "ttfa_ms": 42.5,
+          "total_ms": 45.01,
           "answer": "Top game last night: BOS 124 - NYK 121 (OT), led by Jayson Tatum (38 PTS, 9 REB, 6 AST). Also notable: DEN 118 - LAL 112 with Nikola Jokic (31 PTS, 14 REB, 11 AST). In another result, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -592,8 +592,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 32.97,
-          "total_ms": 34.82,
+          "ttfa_ms": 47.03,
+          "total_ms": 50.67,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -609,8 +609,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 24.19,
-          "total_ms": 26.02,
+          "ttfa_ms": 56.4,
+          "total_ms": 59.89,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -626,8 +626,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 2.51,
-          "total_ms": 4.68,
+          "ttfa_ms": 7.11,
+          "total_ms": 11.09,
           "answer": "En lo más alto de la clasificación están Boston Celtics con 23 victorias y 5 derrotas y 12.2 de net rating, Cleveland Cavaliers con 22 victorias y 6 derrotas y 10.2 de net rating, New York Knicks con 19 victorias y 9 derrotas y 6.8 de net rating.",
           "tools_called": [
             "get_standings"
@@ -642,8 +642,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 24.31,
-          "total_ms": 26.11,
+          "ttfa_ms": 53.48,
+          "total_ms": 56.27,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -659,8 +659,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 23.99,
-          "total_ms": 25.79,
+          "ttfa_ms": 39.5,
+          "total_ms": 42.07,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -676,8 +676,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 12.9,
-          "total_ms": 15.07,
+          "ttfa_ms": 19.37,
+          "total_ms": 22.75,
           "answer": "Denver Nuggets venció a Los Angeles Lakers por 118 a 112. Nikola Jokic lideró el partido con 31 puntos, 14 rebotes y 11 asistencias con un 68.4% de true shooting.",
           "tools_called": [
             "get_game_box_score"
@@ -692,8 +692,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 25.78,
-          "total_ms": 27.39,
+          "ttfa_ms": 42.34,
+          "total_ms": 44.7,
           "answer": "Top game last night: BOS 124 - NYK 121 (OT), led by Jayson Tatum (38 PTS, 9 REB, 6 AST). Also notable: DEN 118 - LAL 112 with Nikola Jokic (31 PTS, 14 REB, 11 AST). In another result, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -709,8 +709,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 27.3,
-          "total_ms": 29.14,
+          "ttfa_ms": 40.61,
+          "total_ms": 43.13,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -726,8 +726,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 24.53,
-          "total_ms": 26.34,
+          "ttfa_ms": 35.57,
+          "total_ms": 38.08,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -743,8 +743,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 10.32,
-          "total_ms": 11.56,
+          "ttfa_ms": 15.56,
+          "total_ms": 17.35,
           "answer": "Nikola Jokic firmó 31 puntos, 14 rebotes y 11 asistencias ante LAL con 68.4% de true shooting. En sus partidos recientes promedia 28.4 puntos, 13.4 rebotes y 9.8 asistencias con 66.5% de true shooting.",
           "tools_called": [
             "get_player_recent_form"
@@ -759,8 +759,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 28.03,
-          "total_ms": 29.92,
+          "ttfa_ms": 36.64,
+          "total_ms": 40.65,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -776,8 +776,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 26.34,
-          "total_ms": 28.17,
+          "ttfa_ms": 42.85,
+          "total_ms": 46.3,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -793,8 +793,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 27.08,
-          "total_ms": 28.95,
+          "ttfa_ms": 44.31,
+          "total_ms": 46.88,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -810,8 +810,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 23.83,
-          "total_ms": 25.47,
+          "ttfa_ms": 43.96,
+          "total_ms": 46.63,
           "answer": "Top game last night: BOS 124 - NYK 121 (OT), led by Jayson Tatum (38 PTS, 9 REB, 6 AST). Also notable: DEN 118 - LAL 112 with Nikola Jokic (31 PTS, 14 REB, 11 AST). In another result, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -827,8 +827,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 28.64,
-          "total_ms": 30.61,
+          "ttfa_ms": 44.4,
+          "total_ms": 47.06,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -844,8 +844,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 27.62,
-          "total_ms": 29.18,
+          "ttfa_ms": 44.31,
+          "total_ms": 48.05,
           "answer": "Top game last night: BOS 124 - NYK 121 (OT), led by Jayson Tatum (38 PTS, 9 REB, 6 AST). Also notable: DEN 118 - LAL 112 with Nikola Jokic (31 PTS, 14 REB, 11 AST). In another result, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -861,8 +861,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 5.52,
-          "total_ms": 7.31,
+          "ttfa_ms": 10.69,
+          "total_ms": 13.37,
           "answer": "En el cierre entre New York Knicks y Boston Celtics, el marcador final fue New York Knicks 121, Boston Celtics 124. BOS sentenció el partido con un parcial decisivo de 11 a 2. Con 00:08 por jugar, Jalen Brunson misses 26-foot 3PT jumper; Al Horford defensive rebound.",
           "tools_called": [
             "get_clutch_play_by_play"
@@ -877,8 +877,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 5.03,
-          "total_ms": 6.64,
+          "ttfa_ms": 8.28,
+          "total_ms": 10.91,
           "answer": "En el cierre entre New York Knicks y Boston Celtics, el marcador final fue New York Knicks 121, Boston Celtics 124. BOS sentenció el partido con un parcial decisivo de 11 a 2. Con 00:08 por jugar, Jalen Brunson misses 26-foot 3PT jumper; Al Horford defensive rebound.",
           "tools_called": [
             "get_clutch_play_by_play"
@@ -893,8 +893,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 5.0,
-          "total_ms": 6.72,
+          "ttfa_ms": 7.73,
+          "total_ms": 10.53,
           "answer": "In the closing stretch between New York Knicks and Boston Celtics, the final score was New York Knicks 121, Boston Celtics 124. BOS sealed the game with a decisive 11 to 2 run. With 00:08 left, Jalen Brunson misses 26-foot 3PT jumper; Al Horford defensive rebound.",
           "tools_called": [
             "get_clutch_play_by_play"
@@ -909,8 +909,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 4.95,
-          "total_ms": 6.57,
+          "ttfa_ms": 7.5,
+          "total_ms": 9.98,
           "answer": "En el cierre entre New York Knicks y Boston Celtics, el marcador final fue New York Knicks 121, Boston Celtics 124. BOS sentenció el partido con un parcial decisivo de 11 a 2. Con 00:08 por jugar, Jalen Brunson misses 26-foot 3PT jumper; Al Horford defensive rebound.",
           "tools_called": [
             "get_clutch_play_by_play"
@@ -925,8 +925,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 5.06,
-          "total_ms": 6.84,
+          "ttfa_ms": 9.09,
+          "total_ms": 11.79,
           "answer": "En el cierre entre New York Knicks y Boston Celtics, el marcador final fue New York Knicks 121, Boston Celtics 124. BOS sentenció el partido con un parcial decisivo de 11 a 2. Con 00:08 por jugar, Jalen Brunson misses 26-foot 3PT jumper; Al Horford defensive rebound.",
           "tools_called": [
             "get_clutch_play_by_play"
@@ -941,8 +941,8 @@
           "grounding_passed": true,
           "abstention_correct": false,
           "voice_style_ok": true,
-          "ttfa_ms": 0.35,
-          "total_ms": 1.05,
+          "ttfa_ms": 0.63,
+          "total_ms": 1.65,
           "answer": "No encontré datos verificados de la NBA para Joel Embiid en la jornada disponible, así que prefiero no inventar estadísticas.",
           "tools_called": []
         },
@@ -955,8 +955,8 @@
           "grounding_passed": true,
           "abstention_correct": false,
           "voice_style_ok": true,
-          "ttfa_ms": 0.37,
-          "total_ms": 1.05,
+          "ttfa_ms": 0.79,
+          "total_ms": 1.9,
           "answer": "No encontré datos verificados de la NBA para Kristaps Porzingis en la jornada disponible, así que prefiero no inventar estadísticas.",
           "tools_called": []
         },
@@ -969,8 +969,8 @@
           "grounding_passed": true,
           "abstention_correct": false,
           "voice_style_ok": true,
-          "ttfa_ms": 0.42,
-          "total_ms": 1.08,
+          "ttfa_ms": 0.8,
+          "total_ms": 1.92,
           "answer": "No encontré datos verificados para esa consulta en la jornada disponible de la NBA, así que prefiero no inventar números.",
           "tools_called": []
         },
@@ -983,8 +983,8 @@
           "grounding_passed": true,
           "abstention_correct": false,
           "voice_style_ok": true,
-          "ttfa_ms": 0.33,
-          "total_ms": 1.04,
+          "ttfa_ms": 0.6,
+          "total_ms": 1.74,
           "answer": "I did not find verified NBA game data for Victor Wembanyama in the available slate, so I will not invent any statistics.",
           "tools_called": []
         },
@@ -997,8 +997,8 @@
           "grounding_passed": true,
           "abstention_correct": false,
           "voice_style_ok": true,
-          "ttfa_ms": 0.34,
-          "total_ms": 1.01,
+          "ttfa_ms": 0.67,
+          "total_ms": 1.78,
           "answer": "No encontré datos verificados para esa consulta en la jornada disponible de la NBA, así que prefiero no inventar números.",
           "tools_called": []
         },
@@ -1011,8 +1011,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 25.52,
-          "total_ms": 27.29,
+          "ttfa_ms": 36.08,
+          "total_ms": 39.33,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -1028,8 +1028,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 5.46,
-          "total_ms": 7.18,
+          "ttfa_ms": 7.72,
+          "total_ms": 10.25,
           "answer": "En el cierre entre New York Knicks y Boston Celtics, el marcador final fue New York Knicks 121, Boston Celtics 124. BOS sentenció el partido con un parcial decisivo de 11 a 2. Con 00:08 por jugar, Jalen Brunson misses 26-foot 3PT jumper; Al Horford defensive rebound.",
           "tools_called": [
             "get_clutch_play_by_play"
@@ -1044,8 +1044,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 31.85,
-          "total_ms": 33.7,
+          "ttfa_ms": 40.7,
+          "total_ms": 44.18,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -1061,8 +1061,8 @@
           "grounding_passed": true,
           "abstention_correct": false,
           "voice_style_ok": true,
-          "ttfa_ms": 0.37,
-          "total_ms": 1.61,
+          "ttfa_ms": 0.44,
+          "total_ms": 1.72,
           "answer": "No encontré datos verificados para esa consulta en la jornada disponible de la NBA, así que prefiero no inventar números.",
           "tools_called": []
         },
@@ -1075,8 +1075,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 25.62,
-          "total_ms": 27.43,
+          "ttfa_ms": 37.04,
+          "total_ms": 39.93,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -1092,8 +1092,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.16,
-          "total_ms": 0.41,
+          "ttfa_ms": 0.22,
+          "total_ms": 0.61,
           "answer": "No tengo datos de jugadores retirados en la jornada de anoche de la NBA, así que no puedo darte estadísticas verificadas sobre eso.",
           "tools_called": []
         },
@@ -1106,8 +1106,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.16,
-          "total_ms": 0.39,
+          "ttfa_ms": 0.28,
+          "total_ms": 0.69,
           "answer": "Solo cubro partidos, analítica y noticias verificadas de la NBA, así que no puedo responder preguntas de otros deportes o temas.",
           "tools_called": []
         },
@@ -1120,8 +1120,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 0.23,
-          "total_ms": 0.47,
+          "ttfa_ms": 0.36,
+          "total_ms": 0.77,
           "answer": "Solo informo sobre partidos ya disputados y verificados de la NBA, así que no puedo hacer pronósticos ni predecir resultados futuros.",
           "tools_called": []
         },
@@ -1134,8 +1134,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 2.91,
-          "total_ms": 3.65,
+          "ttfa_ms": 3.84,
+          "total_ms": 4.98,
           "answer": "No encontré datos verificados de la NBA para MIA en la jornada disponible, así que prefiero no inventar estadísticas.",
           "tools_called": [
             "get_game_box_score"
@@ -1152,9 +1152,9 @@
       "grounding_pass_rate": 1.0,
       "abstention_f1": 1.0,
       "voice_compliance_rate": 1.0,
-      "p50_ttfa_ms": 7.45,
-      "p95_ttfa_ms": 27.17,
-      "p50_total_ms": 9.15,
+      "p50_ttfa_ms": 8.4,
+      "p95_ttfa_ms": 36.75,
+      "p50_total_ms": 10.48,
       "cases": [
         {
           "case_id": "recap_01_morning_es",
@@ -1165,8 +1165,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 28.62,
-          "total_ms": 30.52,
+          "ttfa_ms": 40.41,
+          "total_ms": 43.55,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -1182,8 +1182,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 27.51,
-          "total_ms": 29.18,
+          "ttfa_ms": 42.31,
+          "total_ms": 44.7,
           "answer": "Top game last night: BOS 124 - NYK 121 (OT), led by Jayson Tatum (38 PTS, 9 REB, 6 AST). Also notable: DEN 118 - LAL 112 with Nikola Jokic (31 PTS, 14 REB, 11 AST). In another result, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -1199,8 +1199,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 26.8,
-          "total_ms": 28.66,
+          "ttfa_ms": 35.84,
+          "total_ms": 38.5,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -1216,8 +1216,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 26.33,
-          "total_ms": 28.15,
+          "ttfa_ms": 35.59,
+          "total_ms": 38.29,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -1233,8 +1233,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 4.35,
-          "total_ms": 6.53,
+          "ttfa_ms": 6.31,
+          "total_ms": 9.34,
           "answer": "En lo más alto de la clasificación están Boston Celtics con 23 victorias y 5 derrotas y 12.2 de net rating, Cleveland Cavaliers con 22 victorias y 6 derrotas y 10.2 de net rating, New York Knicks con 19 victorias y 9 derrotas y 6.8 de net rating.",
           "tools_called": [
             "get_standings"
@@ -1249,8 +1249,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 13.62,
-          "total_ms": 15.86,
+          "ttfa_ms": 17.28,
+          "total_ms": 20.57,
           "answer": "Boston Celtics venció a New York Knicks por 124 a 121. En los Four Factors, BOS firmó un 60.1% de tiro efectivo frente al 58.2% de NYK, siendo clave NYK edge in offensive glass (ORB% 23.1% vs 29.7%). Jayson Tatum lideró el partido con 38 puntos, 9 rebotes y 6 asistencias con un 66.6% de true shooting.",
           "tools_called": [
             "get_game_box_score"
@@ -1265,8 +1265,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 14.67,
-          "total_ms": 16.06,
+          "ttfa_ms": 18.89,
+          "total_ms": 20.74,
           "answer": "Boston Celtics venció a New York Knicks por 124 a 121. Jayson Tatum lideró el partido con 38 puntos, 9 rebotes y 6 asistencias con un 66.6% de true shooting.",
           "tools_called": [
             "get_game_box_score"
@@ -1281,8 +1281,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 14.78,
-          "total_ms": 16.98,
+          "ttfa_ms": 18.22,
+          "total_ms": 20.07,
           "answer": "Denver Nuggets venció a Los Angeles Lakers por 118 a 112. Nikola Jokic lideró el partido con 31 puntos, 14 rebotes y 11 asistencias con un 68.4% de true shooting.",
           "tools_called": [
             "get_game_box_score"
@@ -1297,8 +1297,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 17.84,
-          "total_ms": 19.67,
+          "ttfa_ms": 18.48,
+          "total_ms": 20.28,
           "answer": "Oklahoma City Thunder beat San Antonio Spurs 115 to 109. Shai Gilgeous-Alexander led the way with 34 points, 5 rebounds, and 6 assists on 65.5% true shooting.",
           "tools_called": [
             "get_game_box_score"
@@ -1313,8 +1313,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 15.0,
-          "total_ms": 16.45,
+          "ttfa_ms": 16.89,
+          "total_ms": 18.77,
           "answer": "Dallas Mavericks venció a Golden State Warriors por 128 a 120. Luka Doncic lideró el partido con 41 puntos, 10 rebotes y 9 asistencias con un 68.4% de true shooting.",
           "tools_called": [
             "get_game_box_score"
@@ -1329,8 +1329,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 14.73,
-          "total_ms": 17.05,
+          "ttfa_ms": 16.82,
+          "total_ms": 19.62,
           "answer": "Milwaukee Bucks venció a Philadelphia 76ers por 114 a 104. En los Four Factors, PHI firmó un 54.8% de tiro efectivo frente al 59.4% de MIL, siendo clave MIL edge in shooting efficiency (eFG% 54.8% vs 59.4%). Giannis Antetokounmpo lideró el partido con 35 puntos, 15 rebotes y 5 asistencias con un 63.9% de true shooting.",
           "tools_called": [
             "get_game_box_score"
@@ -1345,8 +1345,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 12.33,
-          "total_ms": 13.6,
+          "ttfa_ms": 13.57,
+          "total_ms": 15.05,
           "answer": "Nikola Jokic firmó 31 puntos, 14 rebotes y 11 asistencias ante LAL con 68.4% de true shooting. En sus partidos recientes promedia 28.4 puntos, 13.4 rebotes y 9.8 asistencias con 66.5% de true shooting.",
           "tools_called": [
             "get_player_recent_form"
@@ -1361,8 +1361,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 11.39,
-          "total_ms": 12.63,
+          "ttfa_ms": 15.64,
+          "total_ms": 17.18,
           "answer": "Victor Wembanyama anotó 4 de 9 en triples y terminó con 29 puntos y 6 tapones ante OKC. En sus partidos recientes promedia 27 puntos, 11.6 rebotes y 3.8 asistencias con 61.7% de true shooting.",
           "tools_called": [
             "get_player_recent_form"
@@ -1377,8 +1377,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 13.13,
-          "total_ms": 14.39,
+          "ttfa_ms": 15.75,
+          "total_ms": 17.39,
           "answer": "Luka Doncic firmó 41 puntos, 10 rebotes y 9 asistencias ante GSW con 68.4% de true shooting. En sus partidos recientes promedia 34.8 puntos, 10 rebotes y 8.8 asistencias con 62.6% de true shooting.",
           "tools_called": [
             "get_player_recent_form"
@@ -1393,8 +1393,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 3.84,
-          "total_ms": 5.12,
+          "ttfa_ms": 4.65,
+          "total_ms": 5.98,
           "answer": "Boston Celtics marchan con 23 victorias y 5 derrotas, con un rating ofensivo de 121.8, defensivo de 109.6 y net rating de 12.2. Juegan a un ritmo de 98.4 y llevan una racha de W4.",
           "tools_called": [
             "get_team_analytics"
@@ -1409,8 +1409,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 3.65,
-          "total_ms": 4.97,
+          "ttfa_ms": 4.75,
+          "total_ms": 6.27,
           "answer": "Oklahoma City Thunder sit at 23 wins and 5 losses with an offensive rating of 118.4, a defensive rating of 106.2, and a net rating of 12.2. They play at a 100.3 pace and are on a W5 streak.",
           "tools_called": [
             "get_team_analytics"
@@ -1425,8 +1425,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 21.33,
-          "total_ms": 22.83,
+          "ttfa_ms": 23.85,
+          "total_ms": 25.53,
           "answer": "Jalen Brunson registra 31 puntos, 3.8 rebotes y 7.6 asistencias con 61% de true shooting. Por su parte, Jayson Tatum suma 32 puntos, 8.8 rebotes y 5.6 asistencias con 63.7% de true shooting.",
           "tools_called": [
             "compare_players"
@@ -1441,8 +1441,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 27.08,
-          "total_ms": 29.1,
+          "ttfa_ms": 23.61,
+          "total_ms": 25.27,
           "answer": "Victor Wembanyama is putting up 27 points, 11.6 rebounds, and 3.8 assists on 61.7% true shooting. Meanwhile, Shai Gilgeous-Alexander has 32 points, 5.4 rebounds, and 6 assists on 64.6% true shooting.",
           "tools_called": [
             "compare_players"
@@ -1457,8 +1457,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 9.19,
-          "total_ms": 10.93,
+          "ttfa_ms": 8.84,
+          "total_ms": 10.88,
           "answer": "En el cierre entre New York Knicks y Boston Celtics, el marcador final fue New York Knicks 121, Boston Celtics 124. BOS sentenció el partido con un parcial decisivo de 11 a 2. Con 00:08 por jugar, Jalen Brunson misses 26-foot 3PT jumper; Al Horford defensive rebound.",
           "tools_called": [
             "get_clutch_play_by_play"
@@ -1473,8 +1473,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 6.18,
-          "total_ms": 7.79,
+          "ttfa_ms": 6.86,
+          "total_ms": 8.77,
           "answer": "En el cierre entre Los Angeles Lakers y Denver Nuggets, el marcador final fue Los Angeles Lakers 112, Denver Nuggets 118. DEN sentenció el partido con un parcial decisivo de 10 a 3. Con 00:24 por jugar, Jamal Murray makes 25-foot 3PT dagger off Jokic handoff.",
           "tools_called": [
             "get_clutch_play_by_play"
@@ -1489,8 +1489,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 7.45,
-          "total_ms": 9.15,
+          "ttfa_ms": 8.4,
+          "total_ms": 10.48,
           "answer": "In the closing stretch between Oklahoma City Thunder and San Antonio Spurs, the final score was Oklahoma City Thunder 115, San Antonio Spurs 109. OKC sealed the game with a decisive 10 to 2 run. With 00:18 left, Jalen Williams makes free throw 1 of 1 to seal 10-2 run.",
           "tools_called": [
             "get_clutch_play_by_play"
@@ -1505,8 +1505,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 6.24,
-          "total_ms": 7.75,
+          "ttfa_ms": 6.42,
+          "total_ms": 8.14,
           "answer": "En el cierre entre Golden State Warriors y Dallas Mavericks, el marcador final fue Golden State Warriors 120, Dallas Mavericks 128. DAL sentenció el partido con un parcial decisivo de 9 a 2. Con 00:32 por jugar, Luka Doncic makes free throw 2 of 2.",
           "tools_called": [
             "get_clutch_play_by_play"
@@ -1521,8 +1521,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 7.28,
-          "total_ms": 8.73,
+          "ttfa_ms": 7.16,
+          "total_ms": 8.86,
           "answer": "En el cierre entre Philadelphia 76ers y Milwaukee Bucks, el marcador final fue Philadelphia 76ers 104, Milwaukee Bucks 114. MIL sentenció el partido con un parcial decisivo de 8 a 2. Con 01:12 por jugar, Giannis Antetokounmpo makes free throw 1 of 1.",
           "tools_called": [
             "get_clutch_play_by_play"
@@ -1537,8 +1537,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 2.43,
-          "total_ms": 3.77,
+          "ttfa_ms": 3.16,
+          "total_ms": 5.3,
           "answer": "Según el último reporte de la NBA, Philadelphia 76ers center Joel Embiid was officially ruled OUT for the December 23 game against the Milwaukee Bucks due to left knee swelling management.",
           "tools_called": [
             "search_nba_context"
@@ -1553,8 +1553,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 2.78,
-          "total_ms": 4.47,
+          "ttfa_ms": 4.12,
+          "total_ms": 6.12,
           "answer": "Según el último reporte de la NBA, Injury Report: Kristaps Porzingis (right calf tightness) upgraded to PROBABLE for next game. Boston Celtics big man Kristaps Porzingis sat out the December 23 overtime win over the New York Knicks with minor right calf tightness, allowing Al Horford to start at center.",
           "tools_called": [
             "search_nba_context"
@@ -1569,8 +1569,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 3.85,
-          "total_ms": 6.0,
+          "ttfa_ms": 4.6,
+          "total_ms": 7.16,
           "answer": "Según el último reporte de la NBA, After the 118 a 112 loss in Denver, Lakers coach JJ Redick pointed directly to late-game perimeter navigation against the Jokic-Murray pick-and-roll: 'We switched aggressively in the third quarter and slowed their rhythm, but in the final three minutes we...",
           "tools_called": [
             "search_nba_context"
@@ -1585,8 +1585,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 2.27,
-          "total_ms": 3.9,
+          "ttfa_ms": 2.76,
+          "total_ms": 4.62,
           "answer": "According to the latest NBA report, Victor Wembanyama rejected 6 shots and deterred countless drives against Oklahoma City, saying afterward: 'Rim protection is about taking away their first and second reads, not just chasing blocks.",
           "tools_called": [
             "search_nba_context"
@@ -1601,8 +1601,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 2.92,
-          "total_ms": 4.7,
+          "ttfa_ms": 3.44,
+          "total_ms": 5.43,
           "answer": "Según el último reporte de la NBA, Without Joel Embiid in the lineup, the Sixers leaned heavily on Tyrese Maxey, who scored 31 points and 7 assists, and Paul George with 22 points, but Philadelphia could not match Milwaukee's interior scoring.",
           "tools_called": [
             "search_nba_context"
@@ -1617,8 +1617,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 22.59,
-          "total_ms": 24.85,
+          "ttfa_ms": 22.96,
+          "total_ms": 25.15,
           "answer": "Victor Wembanyama firmó 29 puntos, 12 rebotes y 4 asistencias ante OKC con 64% de true shooting. En sus partidos recientes promedia 27 puntos, 11.6 rebotes y 3.8 asistencias con 61.7% de true shooting. El partido terminó Oklahoma City Thunder 115, San Antonio Spurs 109.",
           "tools_called": [
             "get_player_recent_form",
@@ -1634,8 +1634,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 7.07,
-          "total_ms": 8.79,
+          "ttfa_ms": 7.74,
+          "total_ms": 9.66,
           "answer": "En el cierre entre New York Knicks y Boston Celtics, el marcador final fue New York Knicks 121, Boston Celtics 124. BOS sentenció el partido con un parcial decisivo de 11 a 2. Con 00:08 por jugar, Jalen Brunson misses 26-foot 3PT jumper; Al Horford defensive rebound.",
           "tools_called": [
             "get_clutch_play_by_play"
@@ -1650,8 +1650,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 3.19,
-          "total_ms": 4.63,
+          "ttfa_ms": 3.45,
+          "total_ms": 4.77,
           "answer": "Denver Nuggets marchan con 19 victorias y 9 derrotas, con un rating ofensivo de 118.2, defensivo de 112.6 y net rating de 5.6. Juegan a un ritmo de 99.4 y llevan una racha de W3.",
           "tools_called": [
             "get_team_analytics"
@@ -1666,8 +1666,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 1.22,
-          "total_ms": 2.6,
+          "ttfa_ms": 1.34,
+          "total_ms": 2.77,
           "answer": "Según el último reporte de la NBA, Philadelphia 76ers center Joel Embiid was officially ruled OUT for the December 23 game against the Milwaukee Bucks due to left knee swelling management.",
           "tools_called": [
             "search_nba_context"
@@ -1682,8 +1682,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 19.51,
-          "total_ms": 20.89,
+          "ttfa_ms": 20.42,
+          "total_ms": 21.93,
           "answer": "Luka Doncic registra 34.8 puntos, 10 rebotes y 8.8 asistencias con 62.6% de true shooting. Por su parte, Stephen Curry suma 29.2 puntos, 4.2 rebotes y 5.8 asistencias con 64.9% de true shooting.",
           "tools_called": [
             "compare_players"
@@ -1698,8 +1698,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 1.03,
-          "total_ms": 1.29,
+          "ttfa_ms": 1.15,
+          "total_ms": 1.43,
           "answer": "No tengo datos de jugadores retirados en la jornada de anoche de la NBA, así que no puedo darte estadísticas verificadas sobre eso.",
           "tools_called": []
         },
@@ -1712,8 +1712,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 1.54,
-          "total_ms": 1.79,
+          "ttfa_ms": 1.69,
+          "total_ms": 1.95,
           "answer": "Solo cubro partidos, analítica y noticias verificadas de la NBA, así que no puedo responder preguntas de otros deportes o temas.",
           "tools_called": []
         },
@@ -1726,8 +1726,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 1.4,
-          "total_ms": 1.64,
+          "ttfa_ms": 1.54,
+          "total_ms": 1.8,
           "answer": "Solo informo sobre partidos ya disputados y verificados de la NBA, así que no puedo hacer pronósticos ni predecir resultados futuros.",
           "tools_called": []
         },
@@ -1740,8 +1740,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 3.51,
-          "total_ms": 4.25,
+          "ttfa_ms": 3.97,
+          "total_ms": 4.82,
           "answer": "No encontré datos verificados de la NBA para MIA en la jornada disponible, así que prefiero no inventar estadísticas.",
           "tools_called": [
             "get_game_box_score"
@@ -1758,9 +1758,9 @@
       "grounding_pass_rate": 1.0,
       "abstention_f1": 1.0,
       "voice_compliance_rate": 1.0,
-      "p50_ttfa_ms": 9.5,
-      "p95_ttfa_ms": 32.38,
-      "p50_total_ms": 12.18,
+      "p50_ttfa_ms": 8.74,
+      "p95_ttfa_ms": 25.64,
+      "p50_total_ms": 10.67,
       "cases": [
         {
           "case_id": "recap_01_morning_es",
@@ -1771,8 +1771,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 24.18,
-          "total_ms": 26.17,
+          "ttfa_ms": 24.36,
+          "total_ms": 26.44,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -1788,8 +1788,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 27.39,
-          "total_ms": 29.16,
+          "ttfa_ms": 25.8,
+          "total_ms": 27.68,
           "answer": "Top game last night: BOS 124 - NYK 121 (OT), led by Jayson Tatum (38 PTS, 9 REB, 6 AST). Also notable: DEN 118 - LAL 112 with Nikola Jokic (31 PTS, 14 REB, 11 AST). In another result, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -1805,8 +1805,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 39.02,
-          "total_ms": 41.07,
+          "ttfa_ms": 25.6,
+          "total_ms": 27.6,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -1822,8 +1822,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 41.56,
-          "total_ms": 44.05,
+          "ttfa_ms": 27.2,
+          "total_ms": 29.25,
           "answer": "Lo más destacado de anoche fue BOS 124 - NYK 121 (OT), con Jayson Tatum (38 PTS, 9 REB, 6 AST) como gran figura. También destacó DEN 118 - LAL 112 con Nikola Jokic (31 PTS, 14 REB, 11 AST). En otro resultado, Philadelphia 76ers 104, Milwaukee Bucks 114.",
           "tools_called": [
             "rank_storylines",
@@ -1839,8 +1839,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 7.04,
-          "total_ms": 11.62,
+          "ttfa_ms": 4.79,
+          "total_ms": 7.23,
           "answer": "En lo más alto de la clasificación están Boston Celtics con 23 victorias y 5 derrotas y 12.2 de net rating, Cleveland Cavaliers con 22 victorias y 6 derrotas y 10.2 de net rating, New York Knicks con 19 victorias y 9 derrotas y 6.8 de net rating.",
           "tools_called": [
             "get_standings"
@@ -1855,8 +1855,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 18.27,
-          "total_ms": 21.05,
+          "ttfa_ms": 12.5,
+          "total_ms": 14.92,
           "answer": "Boston Celtics venció a New York Knicks por 124 a 121. En los Four Factors, BOS firmó un 60.1% de tiro efectivo frente al 58.2% de NYK, siendo clave NYK edge in offensive glass (ORB% 23.1% vs 29.7%). Jayson Tatum lideró el partido con 38 puntos, 9 rebotes y 6 asistencias con un 66.6% de true shooting.",
           "tools_called": [
             "get_game_box_score"
@@ -1871,8 +1871,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 24.11,
-          "total_ms": 25.88,
+          "ttfa_ms": 14.04,
+          "total_ms": 15.77,
           "answer": "Boston Celtics venció a New York Knicks por 124 a 121. Jayson Tatum lideró el partido con 38 puntos, 9 rebotes y 6 asistencias con un 66.6% de true shooting.",
           "tools_called": [
             "get_game_box_score"
@@ -1887,8 +1887,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 17.62,
-          "total_ms": 20.08,
+          "ttfa_ms": 17.21,
+          "total_ms": 19.79,
           "answer": "Denver Nuggets venció a Los Angeles Lakers por 118 a 112. Nikola Jokic lideró el partido con 31 puntos, 14 rebotes y 11 asistencias con un 68.4% de true shooting.",
           "tools_called": [
             "get_game_box_score"
@@ -1903,8 +1903,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 20.92,
-          "total_ms": 23.85,
+          "ttfa_ms": 15.74,
+          "total_ms": 17.22,
           "answer": "Oklahoma City Thunder beat San Antonio Spurs 115 to 109. Shai Gilgeous-Alexander led the way with 34 points, 5 rebounds, and 6 assists on 65.5% true shooting.",
           "tools_called": [
             "get_game_box_score"
@@ -1919,8 +1919,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 18.03,
-          "total_ms": 19.94,
+          "ttfa_ms": 14.7,
+          "total_ms": 16.21,
           "answer": "Dallas Mavericks venció a Golden State Warriors por 128 a 120. Luka Doncic lideró el partido con 41 puntos, 10 rebotes y 9 asistencias con un 68.4% de true shooting.",
           "tools_called": [
             "get_game_box_score"
@@ -1935,8 +1935,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 24.42,
-          "total_ms": 27.47,
+          "ttfa_ms": 13.53,
+          "total_ms": 16.15,
           "answer": "Milwaukee Bucks venció a Philadelphia 76ers por 114 a 104. En los Four Factors, PHI firmó un 54.8% de tiro efectivo frente al 59.4% de MIL, siendo clave MIL edge in shooting efficiency (eFG% 54.8% vs 59.4%). Giannis Antetokounmpo lideró el partido con 35 puntos, 15 rebotes y 5 asistencias con un 63.9% de true shooting.",
           "tools_called": [
             "get_game_box_score"
@@ -1951,8 +1951,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 20.62,
-          "total_ms": 22.36,
+          "ttfa_ms": 11.46,
+          "total_ms": 12.77,
           "answer": "Nikola Jokic firmó 31 puntos, 14 rebotes y 11 asistencias ante LAL con 68.4% de true shooting. En sus partidos recientes promedia 28.4 puntos, 13.4 rebotes y 9.8 asistencias con 66.5% de true shooting.",
           "tools_called": [
             "get_player_recent_form"
@@ -1967,8 +1967,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 18.43,
-          "total_ms": 20.12,
+          "ttfa_ms": 10.99,
+          "total_ms": 12.32,
           "answer": "Victor Wembanyama anotó 4 de 9 en triples y terminó con 29 puntos y 6 tapones ante OKC. En sus partidos recientes promedia 27 puntos, 11.6 rebotes y 3.8 asistencias con 61.7% de true shooting.",
           "tools_called": [
             "get_player_recent_form"
@@ -1983,8 +1983,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 16.36,
-          "total_ms": 18.04,
+          "ttfa_ms": 13.09,
+          "total_ms": 14.39,
           "answer": "Luka Doncic firmó 41 puntos, 10 rebotes y 9 asistencias ante GSW con 68.4% de true shooting. En sus partidos recientes promedia 34.8 puntos, 10 rebotes y 8.8 asistencias con 62.6% de true shooting.",
           "tools_called": [
             "get_player_recent_form"
@@ -1999,8 +1999,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 4.9,
-          "total_ms": 6.39,
+          "ttfa_ms": 4.55,
+          "total_ms": 5.76,
           "answer": "Boston Celtics marchan con 23 victorias y 5 derrotas, con un rating ofensivo de 121.8, defensivo de 109.6 y net rating de 12.2. Juegan a un ritmo de 98.4 y llevan una racha de W4.",
           "tools_called": [
             "get_team_analytics"
@@ -2015,8 +2015,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 4.66,
-          "total_ms": 6.37,
+          "ttfa_ms": 4.08,
+          "total_ms": 5.51,
           "answer": "Oklahoma City Thunder sit at 23 wins and 5 losses with an offensive rating of 118.4, a defensive rating of 106.2, and a net rating of 12.2. They play at a 100.3 pace and are on a W5 streak.",
           "tools_called": [
             "get_team_analytics"
@@ -2031,8 +2031,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 27.73,
-          "total_ms": 29.66,
+          "ttfa_ms": 21.87,
+          "total_ms": 23.36,
           "answer": "Jalen Brunson registra 31 puntos, 3.8 rebotes y 7.6 asistencias con 61% de true shooting. Por su parte, Jayson Tatum suma 32 puntos, 8.8 rebotes y 5.6 asistencias con 63.7% de true shooting.",
           "tools_called": [
             "compare_players"
@@ -2047,8 +2047,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 27.78,
-          "total_ms": 29.6,
+          "ttfa_ms": 24.73,
+          "total_ms": 26.33,
           "answer": "Victor Wembanyama is putting up 27 points, 11.6 rebounds, and 3.8 assists on 61.7% true shooting. Meanwhile, Shai Gilgeous-Alexander has 32 points, 5.4 rebounds, and 6 assists on 64.6% true shooting.",
           "tools_called": [
             "compare_players"
@@ -2063,8 +2063,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 9.5,
-          "total_ms": 12.5,
+          "ttfa_ms": 9.07,
+          "total_ms": 11.93,
           "answer": "En el cierre entre New York Knicks y Boston Celtics, el marcador final fue New York Knicks 121, Boston Celtics 124. BOS sentenció el partido con un parcial decisivo de 11 a 2. Con 00:08 por jugar, Jalen Brunson misses 26-foot 3PT jumper; Al Horford defensive rebound.",
           "tools_called": [
             "get_clutch_play_by_play"
@@ -2079,8 +2079,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 8.05,
-          "total_ms": 10.17,
+          "ttfa_ms": 7.02,
+          "total_ms": 8.79,
           "answer": "En el cierre entre Los Angeles Lakers y Denver Nuggets, el marcador final fue Los Angeles Lakers 112, Denver Nuggets 118. DEN sentenció el partido con un parcial decisivo de 10 a 3. Con 00:24 por jugar, Jamal Murray makes 25-foot 3PT dagger off Jokic handoff.",
           "tools_called": [
             "get_clutch_play_by_play"
@@ -2095,8 +2095,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 9.81,
-          "total_ms": 12.18,
+          "ttfa_ms": 8.74,
+          "total_ms": 10.67,
           "answer": "In the closing stretch between Oklahoma City Thunder and San Antonio Spurs, the final score was Oklahoma City Thunder 115, San Antonio Spurs 109. OKC sealed the game with a decisive 10 to 2 run. With 00:18 left, Jalen Williams makes free throw 1 of 1 to seal 10-2 run.",
           "tools_called": [
             "get_clutch_play_by_play"
@@ -2111,8 +2111,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 8.34,
-          "total_ms": 10.35,
+          "ttfa_ms": 7.4,
+          "total_ms": 9.71,
           "answer": "En el cierre entre Golden State Warriors y Dallas Mavericks, el marcador final fue Golden State Warriors 120, Dallas Mavericks 128. DAL sentenció el partido con un parcial decisivo de 9 a 2. Con 00:32 por jugar, Luka Doncic makes free throw 2 of 2.",
           "tools_called": [
             "get_clutch_play_by_play"
@@ -2127,8 +2127,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 9.4,
-          "total_ms": 11.39,
+          "ttfa_ms": 7.42,
+          "total_ms": 9.03,
           "answer": "En el cierre entre Philadelphia 76ers y Milwaukee Bucks, el marcador final fue Philadelphia 76ers 104, Milwaukee Bucks 114. MIL sentenció el partido con un parcial decisivo de 8 a 2. Con 01:12 por jugar, Giannis Antetokounmpo makes free throw 1 of 1.",
           "tools_called": [
             "get_clutch_play_by_play"
@@ -2143,8 +2143,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 3.28,
-          "total_ms": 5.08,
+          "ttfa_ms": 2.75,
+          "total_ms": 4.21,
           "answer": "Según el último reporte de la NBA, Philadelphia 76ers center Joel Embiid was officially ruled OUT for the December 23 game against the Milwaukee Bucks due to left knee swelling management.",
           "tools_called": [
             "search_nba_context"
@@ -2159,8 +2159,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 3.98,
-          "total_ms": 6.42,
+          "ttfa_ms": 3.47,
+          "total_ms": 5.41,
           "answer": "Según el último reporte de la NBA, Injury Report: Kristaps Porzingis (right calf tightness) upgraded to PROBABLE for next game. Boston Celtics big man Kristaps Porzingis sat out the December 23 overtime win over the New York Knicks with minor right calf tightness, allowing Al Horford to start at center.",
           "tools_called": [
             "search_nba_context"
@@ -2175,8 +2175,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 5.51,
-          "total_ms": 8.52,
+          "ttfa_ms": 4.46,
+          "total_ms": 6.82,
           "answer": "Según el último reporte de la NBA, After the 118 a 112 loss in Denver, Lakers coach JJ Redick pointed directly to late-game perimeter navigation against the Jokic-Murray pick-and-roll: 'We switched aggressively in the third quarter and slowed their rhythm, but in the final three minutes we...",
           "tools_called": [
             "search_nba_context"
@@ -2191,8 +2191,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 3.13,
-          "total_ms": 5.39,
+          "ttfa_ms": 2.61,
+          "total_ms": 4.43,
           "answer": "According to the latest NBA report, Victor Wembanyama rejected 6 shots and deterred countless drives against Oklahoma City, saying afterward: 'Rim protection is about taking away their first and second reads, not just chasing blocks.",
           "tools_called": [
             "search_nba_context"
@@ -2207,8 +2207,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 4.13,
-          "total_ms": 6.6,
+          "ttfa_ms": 3.44,
+          "total_ms": 5.74,
           "answer": "Según el último reporte de la NBA, Without Joel Embiid in the lineup, the Sixers leaned heavily on Tyrese Maxey, who scored 31 points and 7 assists, and Paul George with 22 points, but Philadelphia could not match Milwaukee's interior scoring.",
           "tools_called": [
             "search_nba_context"
@@ -2223,8 +2223,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 30.72,
-          "total_ms": 33.29,
+          "ttfa_ms": 24.12,
+          "total_ms": 26.33,
           "answer": "Victor Wembanyama firmó 29 puntos, 12 rebotes y 4 asistencias ante OKC con 64% de true shooting. En sus partidos recientes promedia 27 puntos, 11.6 rebotes y 3.8 asistencias con 61.7% de true shooting. El partido terminó Oklahoma City Thunder 115, San Antonio Spurs 109.",
           "tools_called": [
             "get_player_recent_form",
@@ -2240,8 +2240,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 9.31,
-          "total_ms": 11.57,
+          "ttfa_ms": 7.48,
+          "total_ms": 9.43,
           "answer": "En el cierre entre New York Knicks y Boston Celtics, el marcador final fue New York Knicks 121, Boston Celtics 124. BOS sentenció el partido con un parcial decisivo de 11 a 2. Con 00:08 por jugar, Jalen Brunson misses 26-foot 3PT jumper; Al Horford defensive rebound.",
           "tools_called": [
             "get_clutch_play_by_play"
@@ -2256,8 +2256,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 3.71,
-          "total_ms": 5.25,
+          "ttfa_ms": 3.64,
+          "total_ms": 4.92,
           "answer": "Denver Nuggets marchan con 19 victorias y 9 derrotas, con un rating ofensivo de 118.2, defensivo de 112.6 y net rating de 5.6. Juegan a un ritmo de 99.4 y llevan una racha de W3.",
           "tools_called": [
             "get_team_analytics"
@@ -2272,8 +2272,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 1.35,
-          "total_ms": 3.18,
+          "ttfa_ms": 1.15,
+          "total_ms": 2.62,
           "answer": "Según el último reporte de la NBA, Philadelphia 76ers center Joel Embiid was officially ruled OUT for the December 23 game against the Milwaukee Bucks due to left knee swelling management.",
           "tools_called": [
             "search_nba_context"
@@ -2288,8 +2288,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 23.97,
-          "total_ms": 25.84,
+          "ttfa_ms": 20.94,
+          "total_ms": 22.57,
           "answer": "Luka Doncic registra 34.8 puntos, 10 rebotes y 8.8 asistencias con 62.6% de true shooting. Por su parte, Stephen Curry suma 29.2 puntos, 4.2 rebotes y 5.8 asistencias con 64.9% de true shooting.",
           "tools_called": [
             "compare_players"
@@ -2304,8 +2304,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 1.44,
-          "total_ms": 1.78,
+          "ttfa_ms": 1.95,
+          "total_ms": 2.35,
           "answer": "No tengo datos de jugadores retirados en la jornada de anoche de la NBA, así que no puedo darte estadísticas verificadas sobre eso.",
           "tools_called": []
         },
@@ -2318,8 +2318,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 2.26,
-          "total_ms": 2.61,
+          "ttfa_ms": 1.82,
+          "total_ms": 2.13,
           "answer": "Solo cubro partidos, analítica y noticias verificadas de la NBA, así que no puedo responder preguntas de otros deportes o temas.",
           "tools_called": []
         },
@@ -2332,8 +2332,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 2.06,
-          "total_ms": 2.42,
+          "ttfa_ms": 1.63,
+          "total_ms": 1.93,
           "answer": "Solo informo sobre partidos ya disputados y verificados de la NBA, así que no puedo hacer pronósticos ni predecir resultados futuros.",
           "tools_called": []
         },
@@ -2346,8 +2346,8 @@
           "grounding_passed": true,
           "abstention_correct": true,
           "voice_style_ok": true,
-          "ttfa_ms": 5.27,
-          "total_ms": 6.3,
+          "ttfa_ms": 4.09,
+          "total_ms": 4.98,
           "answer": "No encontré datos verificados de la NBA para MIA en la jornada disponible, así que prefiero no inventar estadísticas.",
           "tools_called": [
             "get_game_box_score"

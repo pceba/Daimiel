@@ -66,7 +66,10 @@
     <!-- ==================== 2-COLUMN ASYMMETRIC VOICE STUDIO ==================== -->
     <main class="studio-main">
       <!-- LEFT COLUMN: SERENE VOICE AGENT STAGE + ARCHITECTURAL NBA COURT WATERMARK -->
-      <section class="voice-stage" aria-label="Estudio de voz NBA">
+      <section class="voice-stage" id="voice-stage" aria-label="Estudio de voz NBA">
+        <!-- Subtle Dynamic Franchise Color Ambient Halo -->
+        <div class="stage-team-halo" aria-hidden="true"></div>
+
         <!-- Subtle Architectural NBA Half-Court Blueprint Background -->
         <div class="court-blueprint" aria-hidden="true">
           <svg viewBox="0 0 900 620" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -132,6 +135,10 @@
             <span class="status-pill" id="voice-status-pill" data-state="idle">
               <span class="status-pill-dot" id="voice-status-dot"></span>
               <span id="voice-status-text">Listo</span>
+            </span>
+            <span class="team-tint-pill hidden" id="team-tint-pill" title="Equipo activo en pantalla">
+              <span class="team-tint-dot" id="team-tint-dot"></span>
+              <span id="team-tint-name"></span>
             </span>
             <span class="call-badge hidden" id="call-mode-badge">
               <span class="call-badge-dot"></span>
@@ -202,6 +209,36 @@
             </button>
           </div>
 
+          <!-- Interactive 4-Chapter Morning Program Strip -->
+          <div class="morning-program-strip" id="morning-program-strip" aria-label="Programa matutino por capítulos">
+            <div class="program-top-row">
+              <span class="program-label" id="program-label">Programa matutino</span>
+              <div class="tone-segmented" id="tone-segmented" role="group" aria-label="Tono del resumen">
+                <button type="button" class="tone-pill" data-tone="express">Exprés</button>
+                <button type="button" class="tone-pill active" data-tone="radio">Radio</button>
+                <button type="button" class="tone-pill" data-tone="analytic">Analítico</button>
+              </div>
+            </div>
+            <div class="chapter-pills" id="chapter-pills" role="group" aria-label="Capítulos del resumen">
+              <button type="button" class="chapter-pill" data-chapter="favorites">
+                <span class="chapter-dot" aria-hidden="true"></span>
+                <span class="chapter-text">1. Favoritos</span>
+              </button>
+              <button type="button" class="chapter-pill" data-chapter="top_game">
+                <span class="chapter-dot" aria-hidden="true"></span>
+                <span class="chapter-text">2. Partidazo</span>
+              </button>
+              <button type="button" class="chapter-pill" data-chapter="watchlist">
+                <span class="chapter-dot" aria-hidden="true"></span>
+                <span class="chapter-text">3. Watchlist</span>
+              </button>
+              <button type="button" class="chapter-pill" data-chapter="around_league">
+                <span class="chapter-dot" aria-hidden="true"></span>
+                <span class="chapter-text">4. Liga y hoy</span>
+              </button>
+            </div>
+          </div>
+
           <!-- Clean Live Spoken Subtitles (NO scrolling chat feed, NO text input) -->
           <div class="subtitles-panel" id="subtitles-panel" aria-live="polite">
             <div class="subtitle-user hidden" id="subtitle-user-row">
@@ -238,25 +275,90 @@
         </div>
       </section>
 
-      <!-- RIGHT COLUMN: DEDICATED GAMES SIDEBAR (PARTIDOS DE LA JORNADA) -->
-      <aside class="games-sidebar" aria-label="Partidos de la jornada NBA">
-        <div class="sidebar-header">
-          <div class="sidebar-title-row">
-            <div class="sidebar-title-group">
-              <h2 id="scoreboard-heading">Partidos</h2>
-              <span class="games-count-pill mono" id="games-count-pill">0</span>
-            </div>
-            <span class="section-date mono" id="scoreboard-date">—</span>
-          </div>
-          <p class="sidebar-hint" id="scoreboard-hint">Pulsa cualquier partido para escucharlo</p>
-
-          <!-- Date Switcher Pills -->
-          <div class="date-pills-bar" id="date-pills-bar" role="tablist" aria-label="Seleccionar fecha de partidos"></div>
+      <!-- RIGHT COLUMN: MULTI-TAB NBA HUB SIDEBAR (PARTIDOS | CLASIFICACIÓN | LÍDERES) -->
+      <aside class="games-sidebar" aria-label="Panel de datos NBA">
+        <!-- 3-Tab Segmented Control -->
+        <div class="sidebar-tabs-bar" role="tablist" aria-label="Vistas NBA">
+          <button type="button" class="sidebar-tab active" role="tab" aria-selected="true" data-sidebar-tab="games" id="tab-btn-games">
+            Partidos
+          </button>
+          <button type="button" class="sidebar-tab" role="tab" aria-selected="false" data-sidebar-tab="standings" id="tab-btn-standings">
+            Clasificación
+          </button>
+          <button type="button" class="sidebar-tab" role="tab" aria-selected="false" data-sidebar-tab="leaders" id="tab-btn-leaders">
+            Líderes
+          </button>
         </div>
 
-        <div class="sidebar-games-scroll">
-          <div class="games-list" id="scoreboard-grid">
-            <div class="scoreboard-empty">Cargando partidos de la jornada…</div>
+        <!-- TAB PANEL 1: PARTIDOS + PRÓXIMOS PARTIDOS -->
+        <div class="sidebar-tab-panel active" id="sidebar-panel-games" role="tabpanel">
+          <div class="sidebar-header">
+            <div class="sidebar-title-row">
+              <div class="sidebar-title-group">
+                <h2 id="scoreboard-heading">Partidos</h2>
+                <span class="games-count-pill mono" id="games-count-pill">0</span>
+              </div>
+              <span class="section-date mono" id="scoreboard-date">—</span>
+            </div>
+            <p class="sidebar-hint" id="scoreboard-hint">Pulsa cualquier partido para escucharlo</p>
+
+            <!-- Date Switcher Pills -->
+            <div class="date-pills-bar" id="date-pills-bar" role="tablist" aria-label="Seleccionar fecha de partidos"></div>
+          </div>
+
+          <div class="sidebar-games-scroll">
+            <div class="games-list" id="scoreboard-grid">
+              <div class="scoreboard-empty">Cargando partidos de la jornada…</div>
+            </div>
+
+            <!-- Compact Upcoming Games Subsection -->
+            <div class="upcoming-section hidden" id="upcoming-games-section">
+              <div class="upcoming-header">
+                <h3 id="upcoming-heading">Próximos partidos</h3>
+                <span class="games-count-pill mono" id="upcoming-count-pill">0</span>
+              </div>
+              <div class="upcoming-list" id="upcoming-games-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB PANEL 2: CLASIFICACIÓN (ESTE | OESTE) -->
+        <div class="sidebar-tab-panel" id="sidebar-panel-standings" role="tabpanel">
+          <div class="sidebar-header">
+            <div class="sidebar-title-row">
+              <div class="conf-toggle" id="standings-conf-toggle" role="group" aria-label="Conferencia NBA">
+                <button type="button" class="conf-btn active" data-conf="east" id="conf-east-btn">Este</button>
+                <button type="button" class="conf-btn" data-conf="west" id="conf-west-btn">Oeste</button>
+              </div>
+              <span class="section-date mono" id="standings-season-tag">NBA</span>
+            </div>
+            <p class="sidebar-hint" id="standings-hint">Pulsa un equipo para análisis avanzado por voz</p>
+          </div>
+
+          <div class="sidebar-games-scroll">
+            <div class="standings-list" id="standings-list">
+              <div class="scoreboard-empty">Cargando clasificación NBA…</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB PANEL 3: LÍDERES (PTS | REB | AST | 3PM | BLK) -->
+        <div class="sidebar-tab-panel" id="sidebar-panel-leaders" role="tabpanel">
+          <div class="sidebar-header">
+            <div class="leaders-cats-bar" id="leaders-cats-bar" role="tablist" aria-label="Categoría de líderes NBA">
+              <button type="button" class="leader-cat-pill active" role="tab" aria-selected="true" data-category="points">PTS</button>
+              <button type="button" class="leader-cat-pill" role="tab" aria-selected="false" data-category="rebounds">REB</button>
+              <button type="button" class="leader-cat-pill" role="tab" aria-selected="false" data-category="assists">AST</button>
+              <button type="button" class="leader-cat-pill" role="tab" aria-selected="false" data-category="three_pointers">3PM</button>
+              <button type="button" class="leader-cat-pill" role="tab" aria-selected="false" data-category="blocks">BLK</button>
+            </div>
+            <p class="sidebar-hint" id="leaders-hint">Pulsa un jugador para escuchar su temporada y forma</p>
+          </div>
+
+          <div class="sidebar-games-scroll">
+            <div class="leaders-list" id="leaders-list">
+              <div class="scoreboard-empty">Cargando líderes NBA…</div>
+            </div>
           </div>
         </div>
       </aside>
@@ -353,17 +455,31 @@
           </p>
         </div>
 
-        <!-- TTS & Favorite Teams -->
+        <!-- Voice & Briefing Tone -->
         <div class="form-row-2">
           <div class="form-section">
-            <label for="tts-select" class="form-label" id="lbl-tts">Voz del agente (TTS)</label>
-            <select id="tts-select" class="field-input">
-              <option value="edge">Neural Edge (Gratis · Recomendado)</option>
-              <option value="local">Local TTS</option>
-              <option value="mock">Mock (Solo pruebas)</option>
+            <label for="voice-select" class="form-label" id="lbl-voice">Voz del agente</label>
+            <select id="voice-select" class="field-input">
+              <option value="edge::en-US-AndrewMultilingualNeural">Andrew Multilingual (Microsoft · $0)</option>
+              <option value="edge::es-ES-AlvaroNeural">Álvaro ES (Microsoft · $0)</option>
+              <option value="gemini::Charon">Gemini · Charon (Studio)</option>
+              <option value="local::local">Local TTS</option>
+              <option value="mock::mock">Mock (Solo pruebas)</option>
             </select>
           </div>
 
+          <div class="form-section">
+            <label for="tone-select" class="form-label" id="lbl-tone">Tono del resumen</label>
+            <select id="tone-select" class="field-input">
+              <option value="express">Exprés 45s</option>
+              <option value="radio" selected>Radio deportiva 90s</option>
+              <option value="analytic">Analítico profundo</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Personalization: Favorite Teams & Player Watchlist -->
+        <div class="form-row-2">
           <div class="form-section">
             <label for="favorites-input" class="form-label" id="lbl-favorites">Equipos favoritos</label>
             <input
@@ -372,6 +488,19 @@
               class="field-input mono"
               value="BOS, LAL, DEN"
               placeholder="BOS, LAL, DEN"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+
+          <div class="form-section">
+            <label for="watchlist-input" class="form-label" id="lbl-watchlist">Watchlist de jugadores</label>
+            <input
+              type="text"
+              id="watchlist-input"
+              class="field-input"
+              value="Luka Doncic, Victor Wembanyama, Nikola Jokic, Jayson Tatum"
+              placeholder="Luka Doncic, Victor Wembanyama, Nikola Jokic"
               autocomplete="off"
               spellcheck="false"
             />

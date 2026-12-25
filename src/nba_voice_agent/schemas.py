@@ -80,6 +80,56 @@ class TeamAnalytics(BaseModel):
     ftr: float
     last_10: str
     streak: str
+    games_behind: float = 0.0
+    home_record: str = ""
+    away_record: str = ""
+    playoff_zone: Literal["PLAYOFFS", "PLAY_IN", "LOTTERY"] = "PLAYOFFS"
+
+
+class SeasonLeader(BaseModel):
+    category: str  # points, rebounds, assists, steals, blocks, three_pointers, fg_pct, fg3_pct, per
+    rank: int
+    player_id: str
+    player_name: str
+    team: str
+    stat_value: float
+    display_value: str
+    headshot_url: str = ""
+
+
+class UpcomingGame(BaseModel):
+    game_id: str
+    game_date: str  # YYYY-MM-DD
+    tipoff_label: str = ""
+    home_team: str
+    away_team: str
+    home_team_name: str
+    away_team_name: str
+    broadcast: str = ""
+
+
+class BriefingChapter(BaseModel):
+    chapter_id: Literal["favorites", "top_game", "watchlist", "around_league"]
+    title: str
+    script: str
+    sentences: list[str] = Field(default_factory=list)
+    teams: list[str] = Field(default_factory=list)
+    players: list[str] = Field(default_factory=list)
+    start_sentence_index: int = 0
+
+
+class UserProfile(BaseModel):
+    favorite_teams: list[str] = Field(default_factory=lambda: ["BOS", "LAL", "DEN"])
+    watchlist_players: list[str] = Field(
+        default_factory=lambda: [
+            "Luka Doncic",
+            "Victor Wembanyama",
+            "Nikola Jokic",
+            "Jayson Tatum",
+        ]
+    )
+    briefing_tone: Literal["express", "radio", "analytic"] = "radio"
+    language: Literal["es", "en"] = "es"
 
 
 class PlayByPlayEvent(BaseModel):
@@ -245,7 +295,10 @@ class MorningBriefing(BaseModel):
     briefing_date: str
     language: Literal["es", "en"]
     favorite_teams: list[str]
+    watchlist_players: list[str] = Field(default_factory=list)
+    tone: Literal["express", "radio", "analytic"] = "radio"
     storylines: list[StorylineItem]
+    chapters: list[BriefingChapter] = Field(default_factory=list)
     script: str
     sentences: list[str]
     generated_at_utc: str = Field(

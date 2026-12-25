@@ -30,6 +30,7 @@ def test_settings(tmp_path: Path) -> Settings:
         NBA_AGENT_CORPUS_PATH=tmp_path / "eval_corpus.jsonl",
         NBA_AGENT_TRACE_PATH=tmp_path / "traces.jsonl",
         NBA_AGENT_BRIEFING_CACHE_DIR=tmp_path / "briefings",
+        NBA_AGENT_PROFILE_PATH=tmp_path / "user_profile.json",
     )
 
 
@@ -121,6 +122,63 @@ def test_slate_and_provider_config_endpoints(client: TestClient) -> None:
     assert pdata["status"] == "ok"
     assert pdata["providers"]["llm"] == "ollama"
     assert pdata["providers"]["model"] == "qwen3.5:4b"
+
+
+def test_standings_leaders_voices_profile_and_chapters(client: TestClient) -> None:
+    st_resp = client.get("/api/standings")
+    assert st_resp.status_code == 200
+    sdata = st_resp.json()
+    assert len(sdata["east"]) >= 5
+    assert len(sdata["west"]) >= 5
+    assert sdata["east"][0]["logo"].startswith("https://a.espncdn.com/")
+    assert sdata["east"][0]["playoff_zone"] in ("PLAYOFFS", "PLAY_IN", "LOTTERY")
+
+    ld_resp = client.get("/api/leaders?category=puntos&top_k=5")
+    assert ld_resp.status_code == 200
+    ldata = ld_resp.json()
+    assert ldata["category"] == "points"
+    assert len(ldata["leaders"]) == 5
+    assert ldata["leaders"][0]["team_logo"].startswith("https://a.espncdn.com/")
+
+    v_resp = client.get("/api/config/voices")
+    assert v_resp.status_code == 200
+    voices = v_resp.json()["voices"]
+    assert any(v["provider"] == "gemini" and v["id"] == "Charon" for v in voices)
+    assert any(v["provider"] == "edge" and "Multilingual" in v["id"] for v in voices)
+
+    p_resp = client.post(
+        "/api/profile",
+        json={
+            "favorite_teams": ["LAL", "BOS"],
+            "watchlist_players": ["Luka Doncic", "Victor Wembanyama"],
+            "briefing_tone": "analytic",
+            "language": "es",
+        },
+    )
+    assert p_resp.status_code == 200
+    pdata = p_resp.json()
+    assert pdata["favorite_teams"] == ["LAL", "BOS"]
+    assert pdata["briefing_tone"] == "analytic"
+    assert "Luka Doncic" in pdata["watchlist_players"]
+
+    b_resp = client.get("/api/briefing?language=es&tone=analytic&with_audio=false")
+    assert b_resp.status_code == 200
+    chapters = b_resp.json()["briefing"]["chapters"]
+    assert [c["chapter_id"] for c in chapters] == [
+        "favorites",
+        "top_game",
+        "watchlist",
+        "around_league",
+    ]
+
+    ch_resp = client.post(
+        "/api/briefing/chapter",
+        json={"chapter_id": "watchlist", "language": "es", "tone": "analytic", "with_audio": True},
+    )
+    assert ch_resp.status_code == 200
+    ch_data = ch_resp.json()
+    assert ch_data["chapter"]["chapter_id"] == "watchlist"
+    assert ch_data["audio_b64"] is not None
 
 
 def test_briefing_fresh_and_cached_hit(client: TestClient) -> None:

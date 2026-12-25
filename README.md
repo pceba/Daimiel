@@ -2,14 +2,15 @@
 
 > A real-time, voice-first **NBA Morning Briefing & Conversational AI Agent** built on a **$0/month production stack** — combining live same-day ESPN NBA data, embedded **DuckDB** SQL analytics, **Hybrid RAG** (BM25 + dense vectors + RRF), **WebSocket sentence-level audio streaming**, mid-turn **barge-in memory truncation**, deterministic **numeric grounding verification**, and a **37-case × 4-variant evaluation suite**.
 
-No opaque agent frameworks (pure Python + Pydantic + FastAPI + DuckDB + vanilla Web Audio). Every component is modular, measurable, and covered by **99 automated `pytest` tests** and GitHub Actions CI.
+No opaque agent frameworks (pure Python + Pydantic + FastAPI + DuckDB + vanilla Web Audio). Every component is modular, measurable, and covered by **102 automated `pytest` tests** and GitHub Actions CI.
 
 ---
 
 ## Highlights
 
-- **HappyRobot-Inspired Light Voice Studio**: Clean light-mode voice interface with an **audio-reactive 3D Basketball Orb** (`Web Audio API AnalyserNode`), subtle architectural **NBA half-court blueprint background**, hands-free voice call loop with instant **barge-in**, and a **right-hand live scoreboard sidebar** featuring official NBA team logos and date switching.
-- **Live Same-Day NBA Data ($0, No API Key)**: Dual-mode warehouse powered by **ESPN public JSON** (`sync_nba.py`) syncing live, completed, and scheduled games, full player box scores, standings, clutch play-by-play, injuries, and recaps directly into **DuckDB** (`data/nba_live.duckdb`) with thread-safe auto-reconnection.
+- **HappyRobot-Inspired Light Voice Studio**: Clean light-mode voice interface with an **audio-reactive 3D Basketball Orb** (`Web Audio API AnalyserNode`), dynamic **Ambient Team Tint** per NBA franchise, subtle architectural **NBA half-court blueprint background**, hands-free voice call loop with instant **barge-in**, an interactive **4-chapter Morning Program** with Watchlist & tone presets, and a **3-tab right sidebar (`Partidos | Clasificación | Líderes`)** with official logos, Playoff/Play-In dividers, and ESPN player headshots.
+- **Bilingual Broadcast Voice & Pronunciation Normalizer**: Native **Gemini TTS** (`gemini-2.5-flash-preview-tts`, voices like `Charon`, `Fenrir`, `Puck`, `Kore`, `Aoede`) + `$0` **Microsoft Multilingual Neural** (`en-US-AndrewMultilingualNeural`, `Brian`, `Ava`) + deterministic NBA speech normalizer (`BOS → Boston`, `TS% → porcentaje de tiro real`, `OT → prórroga`) so NBA player & team names sound crisp in Spanish and English.
+- **Full-Season NBA Knowledge ($0, No API Key)**: Live ESPN ETL (`sync_nba.py`) syncing same-day live/final/scheduled games, 5-day box scores, **90 full-season leaders across 9 categories**, **upcoming 3-day schedule**, **Playoff/Play-In standings** (`GB`, home/away splits), clutch play-by-play, injuries, and **ESPN + CBS NBA RSS feeds** into DuckDB + Hybrid RAG.
 - **Real Analytical Depth (Not a Chatbot Wrapper)**:
   - DuckDB window-function views (`v_player_rolling_5`) computing 5-game rolling averages, season baselines, and Z-score form deltas.
   - Dean Oliver **Four Factors** decomposition (`v_game_four_factors`: `eFG%`, `TOV%`, `ORB%`, `FTr`) explaining *why* a team won.
