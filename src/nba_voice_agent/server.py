@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any, Literal
 
+import httpx
 from fastapi import (
     FastAPI,
     File,
@@ -71,6 +72,55 @@ class SyncRequest(BaseModel):
     source: Literal["espn", "snapshot"] = "espn"
 
 
+_ESPN_LOGO_CODE: dict[str, str] = {
+    "GSW": "gs",
+    "NOP": "no",
+    "NYK": "ny",
+    "SAS": "sa",
+    "UTA": "utah",
+    "WAS": "wsh",
+}
+
+_PROVIDER_MODEL_PRESETS: dict[str, list[dict[str, str]]] = {
+    "gemini": [
+        {"id": "gemini-3-flash-preview", "label": "Gemini 3 Flash (Preview · rápido)"},
+        {"id": "gemini-3-pro-preview", "label": "Gemini 3 Pro (Preview · razonamiento)"},
+        {"id": "gemini-2.5-pro", "label": "Gemini 2.5 Pro (alta precisión)"},
+        {"id": "gemini-2.5-flash", "label": "Gemini 2.5 Flash (equilibrado)"},
+        {"id": "gemini-2.5-flash-lite", "label": "Gemini 2.5 Flash-Lite (ultra-rápido)"},
+    ],
+    "groq": [
+        {"id": "llama-3.3-70b-versatile", "label": "Llama 3.3 70B Versatile (Gratis · ~150ms)"},
+        {"id": "llama-3.1-8b-instant", "label": "Llama 3.1 8B Instant (Ultra-rápido)"},
+        {"id": "qwen/qwen3-32b", "label": "Qwen 3 32B"},
+    ],
+    "openai": [
+        {"id": "gpt-4.1-mini", "label": "GPT-4.1 Mini"},
+        {"id": "gpt-4.1", "label": "GPT-4.1"},
+        {"id": "gpt-4o-mini", "label": "GPT-4o Mini"},
+        {"id": "gpt-4o", "label": "GPT-4o"},
+    ],
+    "ollama": [
+        {"id": "qwen3.5:4b", "label": "Qwen 3.5 4B (local rápido)"},
+        {"id": "qwen3.5:9b", "label": "Qwen 3.5 9B (local avanzado)"},
+        {"id": "gemma4:e4b-it-qat", "label": "Gemma 4 E4B (local)"},
+    ],
+    "mock": [
+        {"id": "mock-deterministic", "label": "Mock determinista ($0 offline)"},
+    ],
+}
+
+
+def _team_logo_url(team_code: str) -> str:
+    code = (team_code or "").strip().upper()
+    slug = _ESPN_LOGO_CODE.get(code, code.lower())
+    return f"https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/{slug}.png"
+
+
+class ModelCatalogRequest(BaseModel):
+    provider: Literal["mock", "groq", "gemini", "ollama", "openai"]
+    api_key: str | None = None
+    ollama_base_url: str | None = None
 class FavoritesConfigRequest(BaseModel):
     favorite_teams: list[str] = Field(default_factory=list)
     language: Literal["es", "en"] | None = None
@@ -231,6 +281,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         warehouse=warehouse,
         retriever=retriever,
         tts_provider=agent.tts_provider,
+        llm_provider=agent.llm_provider,
     )
 
     @asynccontextmanager
@@ -294,16 +345,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def get_slate(date: str | None = Query(default=None)) -> dict[str, Any]:
         st: Settings = fastapi_app.state.settings
         wh: NBAWarehouse = fastapi_app.state.warehouse
+        available_dates = wh.get_available_dates(limit=7)
         target_date = date.strip() if date and date.strip() else wh.get_latest_game_date()
         games = wh.get_nightly_slate(target_date)
         storylines = wh.rank_storylines(
             game_date=target_date,
             favorite_teams=list(st.favorite_teams),
-            top_k=8,
+            top_k=12,
         )
+        story_by_gid = {s.game_id: s for s in storylines}
+        enriched_games: list[dict[str, Any]] = []
+        for g in games:
+            gd = g.model_dump()
+            gd["home_logo"] = _team_logo_url(g.home_team)
+            gd["away_logo"] = _team_logo_url(g.away_team)
+            st_item = story_by_gid.get(g.game_id)
+            gd["top_performer"] = st_item.top_performer if st_item else ""
+            gd["tags"] = st_item.tags if st_item else []
+            enriched_games.append(gd)
+
         return {
             "date": target_date,
-            "games": [g.model_dump() for g in games],
+            "available_dates": available_dates,
+            "games": enriched_games,
             "storylines": [s.model_dump() for s in storylines],
         }
 
@@ -539,6 +603,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         svc: MorningBriefingService = fastapi_app.state.briefing_service
         svc.tts_provider = ag.tts_provider
+        svc.llm_provider = ag.llm_provider
 
         if req.persist_env:
             with suppress(Exception):
@@ -552,6 +617,91 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "stt": st.stt_provider,
                 "tts": st.tts_provider,
             },
+        }
+
+    @fastapi_app.post("/api/config/models")
+    async def list_provider_models(req: ModelCatalogRequest) -> dict[str, Any]:
+        """Return curated presets plus live-discovered models from the user's provider API."""
+        st: Settings = fastapi_app.state.settings
+        presets = list(_PROVIDER_MODEL_PRESETS.get(req.provider, []))
+        discovered: list[dict[str, str]] = []
+        live_fetched = False
+        error_msg: str | None = None
+
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                if req.provider == "gemini":
+                    key = (req.api_key or st.gemini_api_key or "").strip()
+                    if key:
+                        resp = await client.get(
+                            "https://generativelanguage.googleapis.com/v1beta/models",
+                            params={"key": key},
+                        )
+                        resp.raise_for_status()
+                        for item in resp.json().get("models", []) or []:
+                            methods = item.get("supportedGenerationMethods") or []
+                            if "generateContent" not in methods:
+                                continue
+                            raw_name = str(item.get("name", ""))
+                            mid = raw_name.removeprefix("models/")
+                            if not mid or "embedding" in mid.lower() or "imagen" in mid.lower():
+                                continue
+                            display = str(item.get("displayName") or mid)
+                            discovered.append({"id": mid, "label": f"{display} ({mid})"})
+                        live_fetched = True
+                elif req.provider == "groq":
+                    key = (req.api_key or st.groq_api_key or "").strip()
+                    if key:
+                        resp = await client.get(
+                            "https://api.groq.com/openai/v1/models",
+                            headers={"Authorization": f"Bearer {key}"},
+                        )
+                        resp.raise_for_status()
+                        for item in resp.json().get("data", []) or []:
+                            mid = str(item.get("id", ""))
+                            if mid and "whisper" not in mid.lower() and "tts" not in mid.lower():
+                                discovered.append({"id": mid, "label": mid})
+                        live_fetched = True
+                elif req.provider == "openai":
+                    key = (req.api_key or st.openai_api_key or "").strip()
+                    if key:
+                        resp = await client.get(
+                            f"{st.openai_base_url.rstrip('/')}/models",
+                            headers={"Authorization": f"Bearer {key}"},
+                        )
+                        resp.raise_for_status()
+                        for item in resp.json().get("data", []) or []:
+                            mid = str(item.get("id", ""))
+                            if mid.startswith(("gpt-", "o1", "o3", "o4")):
+                                discovered.append({"id": mid, "label": mid})
+                        live_fetched = True
+                elif req.provider == "ollama":
+                    base = (req.ollama_base_url or st.ollama_base_url).rstrip("/")
+                    ollama_root = base[:-3] if base.endswith("/v1") else base
+                    resp = await client.get(f"{ollama_root}/api/tags")
+                    resp.raise_for_status()
+                    for item in resp.json().get("models", []) or []:
+                        mid = str(item.get("name", ""))
+                        if mid:
+                            discovered.append({"id": mid, "label": f"{mid} (Ollama local)"})
+                    live_fetched = True
+        except Exception as exc:
+            error_msg = str(exc)
+
+        # Merge live-discovered models with presets (deduped by id, live first when fetched)
+        merged: list[dict[str, str]] = []
+        seen: set[str] = set()
+        for entry in (discovered + presets) if live_fetched else (presets + discovered):
+            mid = entry["id"]
+            if mid not in seen:
+                seen.add(mid)
+                merged.append(entry)
+
+        return {
+            "provider": req.provider,
+            "live_fetched": live_fetched,
+            "models": merged,
+            "error": error_msg,
         }
 
     # -----------------------------------------------------------------------

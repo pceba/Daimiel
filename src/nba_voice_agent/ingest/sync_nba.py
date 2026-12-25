@@ -237,12 +237,13 @@ def _parse_event_summary(
 
     status_type = comp.get("status", {}).get("type", {})
     status_state = str(status_type.get("state", "")).lower()
+    short_detail = str(status_type.get("shortDetail", "") or status_type.get("detail", "")).strip()
     if status_state == "post":
         status = "FINAL"
     elif status_state == "in":
-        status = "LIVE"
+        status = f"LIVE · {short_detail}" if short_detail else "LIVE"
     else:
-        status = "SCHEDULED"
+        status = f"SCHEDULED · {short_detail}" if short_detail else "SCHEDULED"
 
     period_count = _safe_int(comp.get("status", {}).get("period"), 4)
     overtime_periods = max(0, period_count - 4) if status == "FINAL" else 0
@@ -250,7 +251,8 @@ def _parse_event_summary(
     winner = home_team if home_score >= away_score else away_team
     loser = away_team if winner == home_team else home_team
     margin = abs(home_score - away_score)
-    is_close_game = margin <= 6 or overtime_periods > 0
+    has_started = status_state in {"post", "in"} and (home_score + away_score) > 0
+    is_close_game = has_started and (margin <= 6 or overtime_periods > 0)
 
     # Determine upset via standings win_pct difference (>= 0.12 gap)
     w_pct = team_win_pct.get(winner, 0.5)
@@ -548,10 +550,11 @@ def sync_nba_data(
     if dates:
         target_dates = [d.replace("-", "") for d in dates]
     else:
+        # Include today (offset=0) through days_back so live & just-finished games appear immediately
         today = datetime.now(UTC).date()
         target_dates = [
             (today - timedelta(days=offset)).strftime("%Y%m%d")
-            for offset in range(1, max(1, days_back) + 1)
+            for offset in range(0, max(1, days_back) + 1)
         ]
 
     all_games: list[GameSummary] = []

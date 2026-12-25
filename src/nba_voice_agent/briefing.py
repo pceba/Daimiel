@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from nba_voice_agent.config import Settings
+from nba_voice_agent.providers.llm import LLMProvider
 from nba_voice_agent.providers.tts import TTSProvider, create_tts_provider
 from nba_voice_agent.retrieval import HybridRetriever
 from nba_voice_agent.schemas import MorningBriefing, StorylineItem, ToolCallRecord
@@ -100,11 +101,13 @@ class MorningBriefingService:
         warehouse: NBAWarehouse,
         retriever: HybridRetriever,
         tts_provider: TTSProvider | None = None,
+        llm_provider: LLMProvider | None = None,
     ) -> None:
         self.settings = settings
         self.warehouse = warehouse
         self.retriever = retriever
         self.tts_provider: TTSProvider = tts_provider or create_tts_provider(settings)
+        self.llm_provider: LLMProvider | None = llm_provider
         self.toolbox = NBAToolbox(warehouse=warehouse, retriever=retriever)
 
     @staticmethod
@@ -113,11 +116,12 @@ class MorningBriefingService:
         language: Literal["es", "en"],
         favorite_teams: list[str],
         tts_provider: str = "edge",
+        llm_provider: str = "mock",
     ) -> str:
         norm_favs = sorted({t.upper() for t in favorite_teams if t})
         fav_payload = ",".join(norm_favs) if norm_favs else "none"
         fav_hash = hashlib.sha256(fav_payload.encode("utf-8")).hexdigest()[:8]
-        return f"{game_date}_{language}_{fav_hash}_{tts_provider}"
+        return f"{game_date}_{language}_{fav_hash}_{tts_provider}_{llm_provider}"
 
     def _build_script(
         self,
@@ -278,8 +282,13 @@ class MorningBriefingService:
             if (code := normalize_team_code(t)) is not None
         ]
 
+        llm_tag = self.llm_provider.name if self.llm_provider is not None else "mock"
         cache_key = self._cache_key(
-            target_date, language, favs, tts_provider=self.settings.tts_provider
+            target_date,
+            language,
+            favs,
+            tts_provider=self.settings.tts_provider,
+            llm_provider=llm_tag,
         )
         cache_dir = self.settings.briefing_cache_dir
         json_path = cache_dir / f"{cache_key}.json"
@@ -361,8 +370,40 @@ class MorningBriefingService:
             injury_hits=injury_hits,
             language=language,
         )
+
+        # When a live LLM (Gemini/Groq/OpenAI/Ollama) is connected, narrate naturally grounded in tool data
+        if (
+            self.llm_provider is not None
+            and self.llm_provider.name != "mock"
+            and storylines
+        ):
+            try:
+                prompt_msg = (
+                    "Haz un resumen matutino deportivo de 75 a 105 palabras, natural y ameno para voz, "
+                    "cubriendo el partido más destacado, sus cuatro factores y 2 resultados clave de las herramientas. "
+                    "No inventes ninguna cifra ni uses listas ni markdown."
+                    if language == "es"
+                    else "Deliver an engaging 75 to 105 word spoken NBA morning briefing covering the top game, "
+                    "its Four Factors, and 2 other key results strictly from the tool outputs. No markdown or lists."
+                )
+                chunks: list[str] = []
+                async for delta in self.llm_provider.stream_response(
+                    [{"role": "user", "content": prompt_msg}],
+                    tool_records,
+                    language=language,
+                ):
+                    chunks.append(delta)
+                llm_script = sanitize_for_voice("".join(chunks).strip(), language=language)
+                if len(llm_script.split()) >= 20:
+                    llm_grounding = verify_grounding(llm_script, tool_records, max_spoken_words=145)
+                    if llm_grounding.passed or len(llm_grounding.unverified_numbers) <= 1:
+                        script = llm_script
+            except Exception:
+                # Fall back cleanly to deterministic broadcaster script
+                pass
+
         sentences = split_into_sentences(script)
-        grounding = verify_grounding(script, tool_records, max_spoken_words=130)
+        grounding = verify_grounding(script, tool_records, max_spoken_words=145)
 
         audio_path: str | None = None
         if with_audio:

@@ -14,8 +14,8 @@
         <div class="brand">
           <div class="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
-              <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8" opacity="0.35" />
-              <path d="M6.5 12h1.8m1.9-3.6v7.2m3.6-5.2v3.2m3.7-1.6h.1" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7" />
+              <path d="M3.8 12h16.4M12 3.5v17M6.3 6.1c2.5 2.4 2.5 9.4 0 11.8M17.7 6.1c-2.5 2.4-2.5 9.4 0 11.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity="0.85" />
             </svg>
           </div>
           <span class="brand-name">NBA Voice Agent</span>
@@ -63,117 +63,203 @@
       </nav>
     </header>
 
-    <!-- ==================== MAIN VOICE-FIRST STUDIO ==================== -->
+    <!-- ==================== 2-COLUMN ASYMMETRIC VOICE STUDIO ==================== -->
     <main class="studio-main">
-      <!-- VOICE AGENT STAGE -->
+      <!-- LEFT COLUMN: SERENE VOICE AGENT STAGE + ARCHITECTURAL NBA COURT WATERMARK -->
       <section class="voice-stage" aria-label="Estudio de voz NBA">
-        <div class="stage-status-wrap" aria-live="polite">
-          <span class="status-pill" id="voice-status-pill" data-state="idle">
-            <span class="status-pill-dot" id="voice-status-dot"></span>
-            <span id="voice-status-text">Listo</span>
-          </span>
-          <span class="call-badge hidden" id="call-mode-badge">
-            <span class="call-badge-dot"></span>
-            <span id="call-mode-label">Llamada activa</span>
-          </span>
+        <!-- Subtle Architectural NBA Half-Court Blueprint Background -->
+        <div class="court-blueprint" aria-hidden="true">
+          <svg viewBox="0 0 900 620" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Outer Court Perimeter & Half-Court Line -->
+            <rect x="44" y="28" width="812" height="564" rx="4" stroke="rgba(15, 23, 42, 0.055)" stroke-width="1.35" />
+            <line x1="44" y1="592" x2="856" y2="592" stroke="rgba(15, 23, 42, 0.06)" stroke-width="1.4" />
+
+            <!-- Center Court Circle (Bottom Edge) -->
+            <path d="M350 592 A100 100 0 0 1 550 592" stroke="rgba(15, 23, 42, 0.055)" stroke-width="1.35" />
+            <path d="M412 592 A38 38 0 0 1 488 592" stroke="rgba(15, 23, 42, 0.05)" stroke-width="1.2" />
+
+            <!-- NBA Three-Point Line (Corner Straightaways + Arc) -->
+            <path
+              d="M112 28 L112 184 A348 348 0 0 0 788 184 L788 28"
+              stroke="rgba(15, 23, 42, 0.062)"
+              stroke-width="1.4"
+            />
+
+            <!-- Free-Throw Lane / Key (Paint with Ultra-Subtle Warm Tint) -->
+            <rect
+              x="338"
+              y="28"
+              width="224"
+              height="278"
+              fill="rgba(234, 88, 12, 0.022)"
+              stroke="rgba(15, 23, 42, 0.062)"
+              stroke-width="1.35"
+            />
+            <!-- Inner Lane Lines -->
+            <line x1="366" y1="28" x2="366" y2="306" stroke="rgba(15, 23, 42, 0.042)" stroke-width="1.1" />
+            <line x1="534" y1="28" x2="534" y2="306" stroke="rgba(15, 23, 42, 0.042)" stroke-width="1.1" />
+
+            <!-- Lane Hash Marks -->
+            <g stroke="rgba(15, 23, 42, 0.055)" stroke-width="1.2">
+              <line x1="328" y1="126" x2="338" y2="126" />
+              <line x1="328" y1="168" x2="338" y2="168" />
+              <line x1="328" y1="210" x2="338" y2="210" />
+              <line x1="328" y1="252" x2="338" y2="252" />
+              <line x1="562" y1="126" x2="572" y2="126" />
+              <line x1="562" y1="168" x2="572" y2="168" />
+              <line x1="562" y1="210" x2="572" y2="210" />
+              <line x1="562" y1="252" x2="572" y2="252" />
+            </g>
+
+            <!-- Free-Throw Circle (Solid Lower Arc + Dashed Upper Arc) -->
+            <path d="M366 306 A84 84 0 0 0 534 306" stroke="rgba(15, 23, 42, 0.06)" stroke-width="1.35" />
+            <path d="M366 306 A84 84 0 0 1 534 306" stroke="rgba(15, 23, 42, 0.048)" stroke-width="1.25" stroke-dasharray="7 7" />
+
+            <!-- Backboard, Rim & Restricted Area Arc -->
+            <line x1="406" y1="74" x2="494" y2="74" stroke="rgba(15, 23, 42, 0.08)" stroke-width="2" stroke-linecap="round" />
+            <line x1="450" y1="74" x2="450" y2="85" stroke="rgba(15, 23, 42, 0.07)" stroke-width="1.5" />
+            <circle cx="450" cy="98" r="13" stroke="rgba(234, 88, 12, 0.14)" stroke-width="1.6" />
+            <path d="M394 98 A56 56 0 0 0 506 98" stroke="rgba(15, 23, 42, 0.055)" stroke-width="1.25" />
+
+            <!-- Sideline Coach Box & Baseline Ticks -->
+            <line x1="44" y1="364" x2="62" y2="364" stroke="rgba(15, 23, 42, 0.05)" stroke-width="1.2" />
+            <line x1="838" y1="364" x2="856" y2="364" stroke="rgba(15, 23, 42, 0.05)" stroke-width="1.2" />
+          </svg>
         </div>
 
-        <!-- Animated Voice Orb -->
-        <div class="orb-stage">
-          <button
-            type="button"
-            class="voice-orb-btn"
-            id="voice-orb"
-            data-state="idle"
-            aria-label="Hablar con el agente NBA"
-            title="Pulsa para hablar o interrumpir"
-          >
-            <span class="orb-ring orb-ring-3" aria-hidden="true"></span>
-            <span class="orb-ring orb-ring-2" aria-hidden="true"></span>
-            <span class="orb-ring orb-ring-1" aria-hidden="true"></span>
-            <span class="orb-sphere" aria-hidden="true">
-              <span class="orb-highlight"></span>
-              <span class="orb-waves" id="orb-waves">
-                <i></i><i></i><i></i><i></i><i></i>
-              </span>
+        <div class="voice-stage-inner">
+          <div class="stage-status-wrap" aria-live="polite">
+            <span class="status-pill" id="voice-status-pill" data-state="idle">
+              <span class="status-pill-dot" id="voice-status-dot"></span>
+              <span id="voice-status-text">Listo</span>
             </span>
-          </button>
-        </div>
-
-        <!-- Primary Action Buttons -->
-        <div class="stage-actions">
-          <button type="button" class="action-btn action-btn-secondary" id="briefing-btn">
-            <svg class="btn-svg" id="briefing-btn-icon" viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true">
-              <path d="M6.4 4.3a1 1 0 0 0-1.5.86v9.68a1 1 0 0 0 1.5.86l8.4-4.84a1 1 0 0 0 0-1.72L6.4 4.3Z" />
-            </svg>
-            <span id="briefing-btn-label">Escuchar resumen de hoy</span>
-          </button>
-
-          <button type="button" class="action-btn action-btn-primary" id="call-btn">
-            <svg class="btn-svg" id="call-btn-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
-              <rect x="7" y="2.6" width="6" height="9.8" rx="3" stroke="currentColor" stroke-width="1.8" />
-              <path d="M4.6 9.8a5.4 5.4 0 0 0 10.8 0M10 15.2v2.4M7.4 17.6h5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-            </svg>
-            <span id="call-btn-label">Hablar con el agente</span>
-          </button>
-
-          <button type="button" class="action-btn action-btn-danger hidden" id="end-call-btn" title="Finalizar llamada manos libres">
-            <svg class="btn-svg" viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
-              <path d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
-            </svg>
-            <span id="end-call-label">Colgar</span>
-          </button>
-        </div>
-
-        <!-- Clean Live Spoken Subtitles (NO scrolling chat feed, NO text input) -->
-        <div class="subtitles-panel" id="subtitles-panel" aria-live="polite">
-          <div class="subtitle-user hidden" id="subtitle-user-row">
-            <span class="subtitle-who" id="subtitle-user-who">Tú</span>
-            <p class="subtitle-user-text" id="subtitle-user-text"></p>
+            <span class="call-badge hidden" id="call-mode-badge">
+              <span class="call-badge-dot"></span>
+              <span id="call-mode-label">Llamada activa</span>
+            </span>
           </div>
 
-          <div class="subtitle-agent" id="subtitle-agent-box">
-            <p class="subtitle-placeholder" id="subtitle-placeholder">
-              Pulsa <strong>Escuchar resumen de hoy</strong> o inicia una conversación por voz sobre la última jornada NBA.
-            </p>
-            <div class="subtitle-sentences hidden" id="subtitle-sentences"></div>
-          </div>
-
-          <!-- Briefing subtle progress bar (only visible during briefing playback) -->
-          <div class="briefing-progress-wrap hidden" id="briefing-progress-wrap">
-            <div class="briefing-progress-track" id="briefing-progress-track">
-              <div class="briefing-progress-fill" id="briefing-progress-fill"></div>
-            </div>
-            <span class="briefing-time mono" id="briefing-time">0:00 / 0:00</span>
-          </div>
-
-          <!-- Subtle Grounding / Tool Verification Pill -->
-          <div class="subtitle-footer hidden" id="subtitle-footer">
-            <button type="button" class="verification-pill" id="verification-pill" title="Ver trazas de verificación en Inspector">
-              <span class="verif-dot" id="verif-dot"></span>
-              <span id="verif-text">Box score verificado</span>
+          <!-- Iconic Audio-Reactive Basketball Voice Orb -->
+          <div class="orb-stage">
+            <button
+              type="button"
+              class="voice-orb-btn"
+              id="voice-orb"
+              data-state="idle"
+              aria-label="Hablar con el agente NBA"
+              title="Pulsa para hablar o interrumpir"
+            >
+              <span class="orb-ring orb-ring-3" aria-hidden="true"></span>
+              <span class="orb-ring orb-ring-2" aria-hidden="true"></span>
+              <span class="orb-ring orb-ring-1" aria-hidden="true"></span>
+              <span class="orb-orbit" aria-hidden="true"></span>
+              <span class="orb-basketball" aria-hidden="true">
+                <span class="bball-texture"></span>
+                <svg class="bball-seams" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <!-- Subtle seam highlight grooves -->
+                  <g stroke="rgba(255, 237, 213, 0.2)" stroke-width="4.2" stroke-linecap="round">
+                    <path d="M60 2 C60 40 60 80 60 118" />
+                    <path d="M2 60 C38 56 82 64 118 60" />
+                    <path d="M20 16 C44 40 44 80 20 104" />
+                    <path d="M100 16 C76 40 76 80 100 104" />
+                  </g>
+                  <!-- Authentic deep-charcoal NBA seams -->
+                  <g stroke="#1C1917" stroke-width="2.55" stroke-linecap="round">
+                    <path d="M60 2 C60 40 60 80 60 118" />
+                    <path d="M2 60 C38 56 82 64 118 60" />
+                    <path d="M20 16 C44 40 44 80 20 104" />
+                    <path d="M100 16 C76 40 76 80 100 104" />
+                  </g>
+                </svg>
+                <span class="bball-specular"></span>
+                <span class="bball-rim-light"></span>
+              </span>
             </button>
           </div>
-        </div>
 
-        <!-- 4 Subtle Clickable Voice-Topic Pills -->
-        <div class="topic-pills" id="topic-pills" aria-label="Temas rápidos por voz"></div>
+          <!-- Primary Action Buttons -->
+          <div class="stage-actions">
+            <button type="button" class="action-btn action-btn-secondary" id="briefing-btn">
+              <svg class="btn-svg" id="briefing-btn-icon" viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true">
+                <path d="M6.4 4.3a1 1 0 0 0-1.5.86v9.68a1 1 0 0 0 1.5.86l8.4-4.84a1 1 0 0 0 0-1.72L6.4 4.3Z" />
+              </svg>
+              <span id="briefing-btn-label">Escuchar resumen de hoy</span>
+            </button>
+
+            <button type="button" class="action-btn action-btn-primary" id="call-btn">
+              <svg class="btn-svg" id="call-btn-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+                <rect x="7" y="2.6" width="6" height="9.8" rx="3" stroke="currentColor" stroke-width="1.8" />
+                <path d="M4.6 9.8a5.4 5.4 0 0 0 10.8 0M10 15.2v2.4M7.4 17.6h5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
+              <span id="call-btn-label">Hablar con el agente</span>
+            </button>
+
+            <button type="button" class="action-btn action-btn-danger hidden" id="end-call-btn" title="Finalizar llamada manos libres">
+              <svg class="btn-svg" viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
+                <path d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+              </svg>
+              <span id="end-call-label">Colgar</span>
+            </button>
+          </div>
+
+          <!-- Clean Live Spoken Subtitles (NO scrolling chat feed, NO text input) -->
+          <div class="subtitles-panel" id="subtitles-panel" aria-live="polite">
+            <div class="subtitle-user hidden" id="subtitle-user-row">
+              <span class="subtitle-who" id="subtitle-user-who">Tú</span>
+              <p class="subtitle-user-text" id="subtitle-user-text"></p>
+            </div>
+
+            <div class="subtitle-agent" id="subtitle-agent-box">
+              <p class="subtitle-placeholder" id="subtitle-placeholder">
+                Pulsa <strong>Escuchar resumen de hoy</strong> o inicia una conversación por voz sobre la última jornada NBA.
+              </p>
+              <div class="subtitle-sentences hidden" id="subtitle-sentences"></div>
+            </div>
+
+            <!-- Briefing subtle progress bar (only visible during briefing playback) -->
+            <div class="briefing-progress-wrap hidden" id="briefing-progress-wrap">
+              <div class="briefing-progress-track" id="briefing-progress-track">
+                <div class="briefing-progress-fill" id="briefing-progress-fill"></div>
+              </div>
+              <span class="briefing-time mono" id="briefing-time">0:00 / 0:00</span>
+            </div>
+
+            <!-- Subtle Grounding / Tool Verification Pill -->
+            <div class="subtitle-footer hidden" id="subtitle-footer">
+              <button type="button" class="verification-pill" id="verification-pill" title="Ver trazas de verificación en Inspector">
+                <span class="verif-dot" id="verif-dot"></span>
+                <span id="verif-text">Box score verificado</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 Subtle Clickable Voice-Topic Pills -->
+          <div class="topic-pills" id="topic-pills" aria-label="Temas rápidos por voz"></div>
+        </div>
       </section>
 
-      <!-- REAL CURRENT NBA SCOREBOARD STRIP -->
-      <section class="scoreboard-section" aria-label="Marcadores de la jornada NBA">
-        <div class="section-header">
-          <div class="section-title-group">
-            <h2 id="scoreboard-heading">Jornada NBA</h2>
+      <!-- RIGHT COLUMN: DEDICATED GAMES SIDEBAR (PARTIDOS DE LA JORNADA) -->
+      <aside class="games-sidebar" aria-label="Partidos de la jornada NBA">
+        <div class="sidebar-header">
+          <div class="sidebar-title-row">
+            <div class="sidebar-title-group">
+              <h2 id="scoreboard-heading">Partidos</h2>
+              <span class="games-count-pill mono" id="games-count-pill">0</span>
+            </div>
             <span class="section-date mono" id="scoreboard-date">—</span>
           </div>
-          <span class="section-hint" id="scoreboard-hint">Pulsa cualquier partido para escucharlo</span>
+          <p class="sidebar-hint" id="scoreboard-hint">Pulsa cualquier partido para escucharlo</p>
+
+          <!-- Date Switcher Pills -->
+          <div class="date-pills-bar" id="date-pills-bar" role="tablist" aria-label="Seleccionar fecha de partidos"></div>
         </div>
 
-        <div class="scoreboard-grid" id="scoreboard-grid">
-          <div class="scoreboard-empty">Cargando partidos de la última jornada…</div>
+        <div class="sidebar-games-scroll">
+          <div class="games-list" id="scoreboard-grid">
+            <div class="scoreboard-empty">Cargando partidos de la jornada…</div>
+          </div>
         </div>
-      </section>
+      </aside>
     </main>
   </div>
 
@@ -183,7 +269,7 @@
       <div class="modal-header">
         <div>
           <h2 id="connect-modal-title">Conectar IA y Preferencias</h2>
-          <p class="modal-subtitle" id="connect-modal-subtitle">Elige el modelo que dará voz e inteligencia al agente NBA.</p>
+          <p class="modal-subtitle" id="connect-modal-subtitle">Elige el proveedor y modelo que dará voz e inteligencia al agente NBA.</p>
         </div>
         <button type="button" class="icon-close-btn" id="close-connect-btn" aria-label="Cerrar">
           <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
@@ -193,85 +279,82 @@
       </div>
 
       <form id="connect-form" class="modal-body">
+        <!-- Provider Dropdown -->
         <div class="form-section">
-          <label class="form-label" id="lbl-provider">Proveedor de IA</label>
-          <div class="provider-grid" id="provider-grid" role="radiogroup" aria-label="Proveedor de IA">
-            <button type="button" class="provider-card" data-provider="groq">
-              <div class="provider-card-top">
-                <span class="provider-title">Groq</span>
-                <span class="provider-badge badge-teal">Gratis · Ultra-rápido</span>
-              </div>
-              <span class="provider-desc">Llama 3.3 70B + Whisper STT</span>
-            </button>
-
-            <button type="button" class="provider-card" data-provider="gemini">
-              <div class="provider-card-top">
-                <span class="provider-title">Gemini</span>
-                <span class="provider-badge badge-teal">Gratis</span>
-              </div>
-              <span class="provider-desc">Google Gemini 2.5 Flash</span>
-            </button>
-
-            <button type="button" class="provider-card" data-provider="openai">
-              <div class="provider-card-top">
-                <span class="provider-title">OpenAI</span>
-                <span class="provider-badge">Cloud</span>
-              </div>
-              <span class="provider-desc">GPT-4o mini / GPT-4o</span>
-            </button>
-
-            <button type="button" class="provider-card" data-provider="ollama">
-              <div class="provider-card-top">
-                <span class="provider-title">Ollama Local</span>
-                <span class="provider-badge badge-slate">100% Local</span>
-              </div>
-              <span class="provider-desc">qwen3.5:4b / gemma4:e4b-it-qat</span>
-            </button>
-          </div>
+          <label for="provider-select" class="form-label" id="lbl-provider">Proveedor de IA</label>
+          <select id="provider-select" class="field-input">
+            <option value="gemini">Gemini (Google AI Studio · Gratis)</option>
+            <option value="groq">Groq (Llama 3.3 + Whisper · Ultra-rápido)</option>
+            <option value="openai">OpenAI (GPT-4.1 / GPT-4o)</option>
+            <option value="ollama">Ollama Local (100% Local)</option>
+            <option value="mock">Mock (Modo demo sin API)</option>
+          </select>
         </div>
 
-        <!-- Cloud API Key -->
+        <!-- Cloud API Key + Fetch Models Button -->
         <div class="form-section" id="api-key-group">
           <label for="provider-api-key" class="form-label" id="lbl-api-key">API Key</label>
-          <input
-            type="password"
-            id="provider-api-key"
-            class="field-input mono"
-            placeholder="Pega tu API key (se guarda en .env local)"
-            autocomplete="off"
-          />
-          <p class="field-help" id="api-key-help">Deja vacío para conservar la clave ya configurada en el servidor.</p>
-        </div>
-
-        <!-- Ollama Local Options -->
-        <div class="form-section hidden" id="ollama-group">
-          <label for="ollama-url-input" class="form-label">Ollama Base URL</label>
-          <input
-            type="text"
-            id="ollama-url-input"
-            class="field-input mono"
-            value="http://localhost:11434/v1"
-            placeholder="http://localhost:11434/v1"
-          />
-          <div class="model-presets" id="ollama-presets">
-            <button type="button" class="preset-chip" data-model="qwen3.5:4b">qwen3.5:4b</button>
-            <button type="button" class="preset-chip" data-model="gemma4:e4b-it-qat">gemma4:e4b-it-qat</button>
-          </div>
-        </div>
-
-        <!-- Model Name -->
-        <div class="form-row-2">
-          <div class="form-section">
-            <label for="provider-model-input" class="form-label" id="lbl-model">Modelo</label>
+          <div class="field-action-row">
             <input
-              type="text"
-              id="provider-model-input"
+              type="password"
+              id="provider-api-key"
               class="field-input mono"
-              placeholder="llama-3.3-70b-versatile"
+              placeholder="Pega tu API key (se guarda en .env local)"
               autocomplete="off"
             />
+            <button type="button" class="fetch-models-btn" id="fetch-models-btn">
+              <span class="spinner hidden" id="fetch-models-spinner" aria-hidden="true"></span>
+              <span id="fetch-models-label">Cargar modelos de mi API</span>
+            </button>
           </div>
+          <p class="field-help" id="api-key-help">Deja vacío para usar la clave ya guardada en el servidor.</p>
+        </div>
 
+        <!-- Ollama Local Base URL + Detect Local Models -->
+        <div class="form-section hidden" id="ollama-group">
+          <label for="ollama-url-input" class="form-label">Ollama Base URL</label>
+          <div class="field-action-row">
+            <input
+              type="text"
+              id="ollama-url-input"
+              class="field-input mono"
+              value="http://localhost:11434/v1"
+              placeholder="http://localhost:11434/v1"
+            />
+            <button type="button" class="fetch-models-btn" id="fetch-ollama-btn">
+              <span class="spinner hidden" id="fetch-ollama-spinner" aria-hidden="true"></span>
+              <span id="fetch-ollama-label">Detectar modelos</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Dynamic Model Selector + Catalog Status -->
+        <div class="form-section">
+          <div class="form-label-row">
+            <label for="provider-model-select" class="form-label" id="lbl-model">Modelo</label>
+            <span class="catalog-badge hidden" id="models-fetch-status"></span>
+          </div>
+          <select id="provider-model-select" class="field-input mono"></select>
+        </div>
+
+        <!-- Optional Custom Model ID Override -->
+        <div class="form-section" id="custom-model-group">
+          <label for="custom-model-input" class="form-label" id="lbl-custom-model">Modelo personalizado (ID exacto)</label>
+          <input
+            type="text"
+            id="custom-model-input"
+            class="field-input mono"
+            placeholder="Opcional: sobrescribe el selector (ej. gemini-3-pro-preview)"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <p class="provider-hint hidden" id="gemini-model-hint">
+            En Google AI Studio usa IDs como <code>gemini-3-flash-preview</code>, <code>gemini-3-pro-preview</code> o <code>gemini-2.5-pro</code> (los nombres internos tipo Helium se mapean aquí al ID público de tu API; pulsa «Cargar modelos» con tu clave para ver todos los disponibles en tu cuenta).
+          </p>
+        </div>
+
+        <!-- TTS & Favorite Teams -->
+        <div class="form-row-2">
           <div class="form-section">
             <label for="tts-select" class="form-label" id="lbl-tts">Voz del agente (TTS)</label>
             <select id="tts-select" class="field-input">
@@ -280,21 +363,19 @@
               <option value="mock">Mock (Solo pruebas)</option>
             </select>
           </div>
-        </div>
 
-        <!-- Favorite Teams -->
-        <div class="form-section">
-          <label for="favorites-input" class="form-label" id="lbl-favorites">Equipos favoritos (códigos NBA)</label>
-          <input
-            type="text"
-            id="favorites-input"
-            class="field-input mono"
-            value="BOS, LAL, DEN"
-            placeholder="BOS, LAL, DEN"
-            autocomplete="off"
-            spellcheck="false"
-          />
-          <p class="field-help" id="favorites-help">Se priorizan en tu resumen matinal y se destacan en el marcador.</p>
+          <div class="form-section">
+            <label for="favorites-input" class="form-label" id="lbl-favorites">Equipos favoritos</label>
+            <input
+              type="text"
+              id="favorites-input"
+              class="field-input mono"
+              value="BOS, LAL, DEN"
+              placeholder="BOS, LAL, DEN"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
         </div>
 
         <div class="modal-footer">

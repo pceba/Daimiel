@@ -1,5 +1,5 @@
 /**
- * NBA Morning Voice Agent — Light-Mode HappyRobot Voice-First Studio
+ * NBA Morning Voice Agent — Light-Mode HappyRobot × Linear × NBA Studio
  * Pure vanilla ES module · Zero CDN dependencies · Strict XSS escaping
  */
 
@@ -22,12 +22,12 @@ const VOICE_TOPICS = {
   ],
 };
 
-const PROVIDER_DEFAULTS = {
-  groq: { model: "llama-3.3-70b-versatile", needsKey: true },
-  gemini: { model: "gemini-2.5-flash", needsKey: true },
-  openai: { model: "gpt-4o-mini", needsKey: true },
-  ollama: { model: "qwen3.5:4b", needsKey: false },
-  mock: { model: "mock-deterministic", needsKey: false },
+const PROVIDER_META = {
+  gemini: { defaultModel: "gemini-3-flash-preview", needsKey: true },
+  groq: { defaultModel: "llama-3.3-70b-versatile", needsKey: true },
+  openai: { defaultModel: "gpt-4.1-mini", needsKey: true },
+  ollama: { defaultModel: "qwen3.5:4b", needsKey: false },
+  mock: { defaultModel: "mock-deterministic", needsKey: false },
 };
 
 const I18N = {
@@ -51,13 +51,23 @@ const I18N = {
     endCallBtn: "Colgar",
     callActive: "Llamada activa",
     you: "Tú",
-    placeholder: 'Pulsa <strong>Escuchar resumen de hoy</strong> o inicia una conversación por voz sobre la última jornada NBA.',
-    scoreboardHeading: "Jornada NBA",
+    placeholder:
+      "Pulsa <strong>Escuchar resumen de hoy</strong> o inicia una conversación por voz sobre la última jornada NBA.",
+    scoreboardHeading: "Partidos",
     scoreboardHint: "Pulsa cualquier partido para escucharlo",
-    noGames: "No hay partidos disponibles todavía.",
+    noGames: "No hay partidos disponibles para esta fecha.",
     verifiedBox: "Box score verificado",
     verifiedSources: "fuentes NBA verificadas",
     groundingWarn: "Revisar datos numéricos",
+    liveBadge: "EN VIVO",
+    scheduledBadge: "PRÓXIMO",
+    finalBadge: "FINAL",
+    fetchModelsBtn: "Cargar modelos de mi API",
+    fetchingModels: "Cargando…",
+    detectOllamaBtn: "Detectar modelos",
+    modelsLoadedApi: (n) => `${n} modelos cargados desde la API`,
+    modelsPresetsOnly: (n) => `${n} modelos recomendados`,
+    modelsFetchErr: (msg) => `Error al cargar: ${msg}`,
   },
   en: {
     ready: "Ready",
@@ -79,14 +89,29 @@ const I18N = {
     endCallBtn: "End call",
     callActive: "Call active",
     you: "You",
-    placeholder: 'Click <strong>Listen to today\'s briefing</strong> or start a live voice call about last night\'s NBA slate.',
-    scoreboardHeading: "NBA Scoreboard",
+    placeholder:
+      "Click <strong>Listen to today's briefing</strong> or start a live voice call about last night's NBA slate.",
+    scoreboardHeading: "Games",
     scoreboardHint: "Click any game to hear a spoken breakdown",
-    noGames: "No games available yet.",
+    noGames: "No games available for this date.",
     verifiedBox: "Box score verified",
     verifiedSources: "NBA sources verified",
     groundingWarn: "Verify numeric claims",
+    liveBadge: "LIVE",
+    scheduledBadge: "UPCOMING",
+    finalBadge: "FINAL",
+    fetchModelsBtn: "Load models from API",
+    fetchingModels: "Loading…",
+    detectOllamaBtn: "Detect models",
+    modelsLoadedApi: (n) => `${n} models loaded from API`,
+    modelsPresetsOnly: (n) => `${n} recommended models`,
+    modelsFetchErr: (msg) => `Fetch failed: ${msg}`,
   },
+};
+
+const MONTHS_SHORT = {
+  es: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
 };
 
 // Tiny valid silent WAV for synchronous autoplay unlock inside user click handlers
@@ -102,6 +127,8 @@ const state = {
   language: "es",
   favoriteTeams: ["BOS", "LAL", "DEN"],
   latestDate: null,
+  selectedSlateDate: null,
+  availableDates: [],
   providers: { llm: "mock", model: "mock-deterministic", stt: "mock", tts: "edge" },
 
   // WebSocket
@@ -119,6 +146,15 @@ const state = {
   audioUnlocked: false,
   player: new Audio(),
   activeBlobUrl: null,
+
+  // Web Audio API AnalyserNode for real-time audio-reactive Basketball Orb
+  audioCtx: null,
+  analyser: null,
+  mediaSource: null,
+  freqData: null,
+  audioVisRaf: null,
+  audioVisSmooth: 0,
+  audioSilentFrames: 0,
 
   // Streamed sentence TTS queue
   audioQueue: [],
@@ -149,12 +185,13 @@ const state = {
   audioChunks: [],
   isRecordingAudio: false,
 
-  // Scoreboard
+  // Right Sidebar Scoreboard
   slateGames: [],
   slateStorylines: [],
 
   // Modal & Inspector
-  selectedProviderInModal: "groq",
+  selectedProviderInModal: "gemini",
+  modelCatalogRequestId: 0,
   inspectedTrace: null,
   recentTraces: [],
   tracesSummary: null,
@@ -162,6 +199,7 @@ const state = {
 };
 
 state.player.preload = "auto";
+state.player.crossOrigin = "anonymous";
 
 // ============================================================================
 // DOM Cache
@@ -215,10 +253,12 @@ const el = {
   verifText: document.getElementById("verif-text"),
   topicPills: document.getElementById("topic-pills"),
 
-  // Scoreboard
+  // Right Sidebar Scoreboard
   scoreboardHeading: document.getElementById("scoreboard-heading"),
+  gamesCountPill: document.getElementById("games-count-pill"),
   scoreboardDate: document.getElementById("scoreboard-date"),
   scoreboardHint: document.getElementById("scoreboard-hint"),
+  datePillsBar: document.getElementById("date-pills-bar"),
   scoreboardGrid: document.getElementById("scoreboard-grid"),
 
   // Connect AI Modal
@@ -226,13 +266,22 @@ const el = {
   closeConnectBtn: document.getElementById("close-connect-btn"),
   cancelConnectBtn: document.getElementById("cancel-connect-btn"),
   connectForm: document.getElementById("connect-form"),
-  providerGrid: document.getElementById("provider-grid"),
+  providerSelect: document.getElementById("provider-select"),
   apiKeyGroup: document.getElementById("api-key-group"),
   providerApiKey: document.getElementById("provider-api-key"),
+  fetchModelsBtn: document.getElementById("fetch-models-btn"),
+  fetchModelsSpinner: document.getElementById("fetch-models-spinner"),
+  fetchModelsLabel: document.getElementById("fetch-models-label"),
   ollamaGroup: document.getElementById("ollama-group"),
   ollamaUrlInput: document.getElementById("ollama-url-input"),
-  ollamaPresets: document.getElementById("ollama-presets"),
-  providerModelInput: document.getElementById("provider-model-input"),
+  fetchOllamaBtn: document.getElementById("fetch-ollama-btn"),
+  fetchOllamaSpinner: document.getElementById("fetch-ollama-spinner"),
+  fetchOllamaLabel: document.getElementById("fetch-ollama-label"),
+  modelsFetchStatus: document.getElementById("models-fetch-status"),
+  providerModelSelect: document.getElementById("provider-model-select"),
+  customModelGroup: document.getElementById("custom-model-group"),
+  customModelInput: document.getElementById("custom-model-input"),
+  geminiModelHint: document.getElementById("gemini-model-hint"),
   ttsSelect: document.getElementById("tts-select"),
   favoritesInput: document.getElementById("favorites-input"),
   useMockBtn: document.getElementById("use-mock-btn"),
@@ -286,7 +335,7 @@ const el = {
 
 function t(key) {
   const dict = I18N[state.language] || I18N.es;
-  return dict[key] || I18N.es[key] || key;
+  return dict[key] !== undefined ? dict[key] : I18N.es[key] || key;
 }
 
 function generateSessionId() {
@@ -333,6 +382,15 @@ function fmtTimeSec(seconds) {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
+function formatDatePillLabel(isoDate) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || "").trim());
+  if (!m) return String(isoDate || "—");
+  const monthIdx = Math.max(0, Math.min(11, parseInt(m[2], 10) - 1));
+  const day = parseInt(m[3], 10);
+  const months = MONTHS_SHORT[state.language] || MONTHS_SHORT.es;
+  return state.language === "en" ? `${months[monthIdx]} ${day}` : `${day} ${months[monthIdx]}`;
+}
+
 function base64ToBlobUrl(b64, mime = "audio/mpeg") {
   const binary = atob(b64);
   const len = binary.length;
@@ -370,11 +428,134 @@ function showToast(message, type = "info", durationMs = 3800) {
   }, durationMs);
 }
 
+// ============================================================================
+// Web Audio API Real-Time Audio-Reactive Basketball Orb Visualizer
+// ============================================================================
+
+function ensureAudioAnalyser() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+
+    if (!state.audioCtx) {
+      state.audioCtx = new AudioCtx();
+    }
+    if (state.audioCtx.state === "suspended") {
+      state.audioCtx.resume().catch(() => {});
+    }
+    if (!state.mediaSource) {
+      state.mediaSource = state.audioCtx.createMediaElementSource(state.player);
+      state.analyser = state.audioCtx.createAnalyser();
+      state.analyser.fftSize = 128;
+      state.analyser.smoothingTimeConstant = 0.78;
+      state.mediaSource.connect(state.analyser);
+      state.analyser.connect(state.audioCtx.destination);
+      state.freqData = new Uint8Array(state.analyser.frequencyBinCount);
+    }
+  } catch {
+    // Gracefully fall back to smooth harmonic pulse if browser/CORS restricts Web Audio
+    state.analyser = null;
+  }
+}
+
+function applyOrbAudioVars(level) {
+  const clamped = Math.max(0, Math.min(1, level));
+  const orbScale = 1 + clamped * 0.115;
+  const r1 = 1 + clamped * 0.13;
+  const r2 = 1 + clamped * 0.17;
+  const r3 = 1 + clamped * 0.21;
+  const glow = 0.24 + clamped * 0.34;
+
+  el.voiceOrb.style.setProperty("--audio-level", clamped.toFixed(3));
+  el.voiceOrb.style.setProperty("--orb-scale", orbScale.toFixed(4));
+  el.voiceOrb.style.setProperty("--ring-scale-1", r1.toFixed(4));
+  el.voiceOrb.style.setProperty("--ring-scale-2", r2.toFixed(4));
+  el.voiceOrb.style.setProperty("--ring-scale-3", r3.toFixed(4));
+  el.voiceOrb.style.setProperty("--orb-glow", glow.toFixed(3));
+}
+
+function resetOrbAudioVars() {
+  state.audioVisSmooth = 0;
+  state.audioSilentFrames = 0;
+  el.voiceOrb.style.removeProperty("--audio-level");
+  el.voiceOrb.style.removeProperty("--orb-scale");
+  el.voiceOrb.style.removeProperty("--ring-scale-1");
+  el.voiceOrb.style.removeProperty("--ring-scale-2");
+  el.voiceOrb.style.removeProperty("--ring-scale-3");
+  el.voiceOrb.style.removeProperty("--orb-glow");
+}
+
+function startAudioVisualizer() {
+  ensureAudioAnalyser();
+  if (state.audioVisRaf !== null) return;
+  state.audioSilentFrames = 0;
+
+  const tick = (now) => {
+    const active = state.orbState === "speaking" || state.orbState === "briefing";
+    if (!active) {
+      stopAudioVisualizer();
+      return;
+    }
+
+    let rawLevel = 0;
+    let hasAnalyserSignal = false;
+
+    if (state.analyser && state.freqData && state.audioCtx && state.audioCtx.state === "running") {
+      try {
+        state.analyser.getByteFrequencyData(state.freqData);
+        // Focus on voice fundamental & formant bins (approx 100 Hz – 4 kHz)
+        let sumSq = 0;
+        const count = Math.min(28, state.freqData.length);
+        for (let i = 1; i < count; i += 1) {
+          const v = state.freqData[i] / 255;
+          sumSq += v * v;
+        }
+        const rms = Math.sqrt(sumSq / Math.max(1, count - 1));
+        if (rms > 0.008) {
+          hasAnalyserSignal = true;
+          state.audioSilentFrames = 0;
+          rawLevel = Math.min(1, rms * 1.9);
+        } else {
+          state.audioSilentFrames += 1;
+        }
+      } catch {
+        hasAnalyserSignal = false;
+      }
+    }
+
+    // Smooth harmonic fallback if AnalyserNode is restricted or receives silent mock WAV
+    if (!hasAnalyserSignal && (!state.analyser || state.audioSilentFrames > 14)) {
+      const sec = now * 0.001;
+      const harmonic =
+        0.34 +
+        0.24 * Math.sin(sec * 5.2) +
+        0.16 * Math.sin(sec * 11.4 + 0.8) +
+        0.09 * Math.cos(sec * 17.1);
+      rawLevel = Math.max(0.08, Math.min(0.85, harmonic));
+    }
+
+    state.audioVisSmooth = state.audioVisSmooth * 0.68 + rawLevel * 0.32;
+    applyOrbAudioVars(state.audioVisSmooth);
+    state.audioVisRaf = window.requestAnimationFrame(tick);
+  };
+
+  state.audioVisRaf = window.requestAnimationFrame(tick);
+}
+
+function stopAudioVisualizer() {
+  if (state.audioVisRaf !== null) {
+    window.cancelAnimationFrame(state.audioVisRaf);
+    state.audioVisRaf = null;
+  }
+  resetOrbAudioVars();
+}
+
 /**
  * Unlock HTMLAudioElement synchronously inside a user click gesture so
  * subsequent async fetch/WS audio playback is never blocked by browser autoplay.
  */
 function unlockAudioPlayback() {
+  ensureAudioAnalyser();
   if (state.audioUnlocked || state.isAudioPlaying || state.briefingPlaying) return;
   try {
     state.player.src = SILENT_WAV_DATA_URI;
@@ -419,6 +600,13 @@ function setOrbState(nextState, customStatusText = "") {
     briefing: t("briefing"),
   };
   el.voiceStatusText.textContent = customStatusText || defaultMap[nextState] || t("ready");
+
+  if (nextState === "speaking" || nextState === "briefing") {
+    startAudioVisualizer();
+  } else {
+    stopAudioVisualizer();
+  }
+
   syncStageButtons();
 }
 
@@ -546,6 +734,7 @@ function stopAllAudioPlayback() {
   state.briefingPlaying = false;
   el.briefingProgressWrap.classList.add("hidden");
   el.briefingProgressFill.style.width = "0%";
+  stopAudioVisualizer();
 }
 
 function enqueueSentenceAudio({ index, audio_b64, audio_mime }) {
@@ -856,7 +1045,6 @@ function beginListeningTurn() {
 
   const SpeechRec = getSpeechRecognitionCtor();
   if (!SpeechRec) {
-    // Fallback to MediaRecorder if browser lacks Web Speech API
     if (navigator.mediaDevices && typeof MediaRecorder !== "undefined") {
       startAudioRecorder();
       return;
@@ -936,7 +1124,6 @@ function beginListeningTurn() {
     }
 
     if (code === "no-speech" && state.callActive && !sent) {
-      // Quietly keep listening while call mode is active
       window.setTimeout(() => {
         if (state.callActive && !state.isRecognizing && !state.isStreamingTurn && !state.isAudioPlaying) {
           beginListeningTurn();
@@ -961,7 +1148,6 @@ function beginListeningTurn() {
       return;
     }
     if (!sent && state.callActive && !state.isStreamingTurn && !state.isAudioPlaying) {
-      // Gently stay idle or let user tap again if mic ended without speech
       setOrbState("idle");
     }
   };
@@ -1358,7 +1544,6 @@ function finalizeTurnResponse(resp) {
       inspectTrace(resp.trace);
     }
 
-    // Play full response audio if no streamed sentence chunks arrived (e.g., HTTP fallback)
     if (!state.isAudioPlaying && !state.audioQueue.length && resp.audio_b64) {
       enqueueSentenceAudio({
         index: 0,
@@ -1385,28 +1570,99 @@ function finalizeTurnResponse(resp) {
 }
 
 // ============================================================================
-// Scoreboard Strip (GET /api/slate)
+// Right Sidebar: Games & Date Switcher (GET /api/slate[?date=...])
 // ============================================================================
 
-async function loadSlate() {
+async function loadSlate(targetDate = null) {
   try {
-    const res = await fetch("/api/slate");
+    const query = targetDate ? `?date=${encodeURIComponent(targetDate)}` : "";
+    const res = await fetch(`/api/slate${query}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+
     state.slateGames = Array.isArray(data.games) ? data.games : [];
     state.slateStorylines = Array.isArray(data.storylines) ? data.storylines : [];
+    if (Array.isArray(data.available_dates) && data.available_dates.length) {
+      state.availableDates = data.available_dates;
+    }
+
     if (data.date) {
-      state.latestDate = data.date;
-      el.slateDateText.textContent = data.date;
+      state.selectedSlateDate = data.date;
+      if (!targetDate) {
+        state.latestDate = data.date;
+        el.slateDateText.textContent = data.date;
+      }
       el.scoreboardDate.textContent = data.date;
     }
+
+    renderDatePills();
     renderScoreboard();
   } catch (err) {
     el.scoreboardGrid.innerHTML = `<div class="scoreboard-empty">${escapeHtml(err.message)}</div>`;
   }
 }
 
+function renderDatePills() {
+  const dates = state.availableDates || [];
+  if (!dates.length) {
+    el.datePillsBar.innerHTML = "";
+    return;
+  }
+  el.datePillsBar.innerHTML = dates
+    .map((iso) => {
+      const active = iso === state.selectedSlateDate;
+      return `<button type="button" class="date-pill ${active ? "active" : ""}" role="tab" aria-selected="${active}" data-date="${escapeHtml(iso)}" title="${escapeHtml(iso)}">${escapeHtml(formatDatePillLabel(iso))}</button>`;
+    })
+    .join("");
+}
+
+function parseGameStatus(game) {
+  const raw = String(game.status || "FINAL").trim();
+  const upper = raw.toUpperCase();
+  const parts = raw.split("·").map((s) => s.trim());
+  const detail = parts.length > 1 ? parts.slice(1).join(" · ") : "";
+
+  if (upper.startsWith("LIVE")) {
+    return { kind: "live", badge: t("liveBadge"), detail };
+  }
+  if (upper.startsWith("SCHEDULED")) {
+    return { kind: "scheduled", badge: t("scheduledBadge"), detail };
+  }
+  const ot = Number(game.overtime_periods) || 0;
+  const otSuffix = ot > 1 ? ` · ${ot}OT` : ot === 1 ? " · OT" : "";
+  return { kind: "final", badge: `${t("finalBadge")}${otSuffix}`, detail: "" };
+}
+
+function renderTeamRow({ code, name, score, logo, rowClass, isScheduled }) {
+  const displayScore = isScheduled ? "—" : String(score);
+  const safeLogo = logo ? escapeHtml(logo) : "";
+  const safeCode = escapeHtml(code);
+  const safeName = escapeHtml(name || code);
+
+  return `
+    <div class="team-row ${rowClass}">
+      <div class="team-identity">
+        <span class="team-logo-wrap">
+          ${
+            safeLogo
+              ? `<img class="team-logo" src="${safeLogo}" alt="${safeCode}" loading="lazy" />`
+              : ""
+          }
+          <span class="team-monogram ${safeLogo ? "" : "visible"}">${safeCode}</span>
+        </span>
+        <span class="team-text">
+          <span class="team-code">${safeCode}</span>
+          <span class="team-name">${safeName}</span>
+        </span>
+      </div>
+      <span class="team-score mono">${escapeHtml(displayScore)}</span>
+    </div>
+  `;
+}
+
 function renderScoreboard() {
+  el.gamesCountPill.textContent = String(state.slateGames.length);
+
   if (!state.slateGames.length) {
     el.scoreboardGrid.innerHTML = `<div class="scoreboard-empty">${escapeHtml(t("noGames"))}</div>`;
     return;
@@ -1425,49 +1681,92 @@ function renderScoreboard() {
       const home = String(g.home_team || "").toUpperCase();
       const awayScore = Number(g.away_score ?? 0);
       const homeScore = Number(g.home_score ?? 0);
-      const awayWon = awayScore > homeScore;
-      const homeWon = homeScore > awayScore;
+      const statusInfo = parseGameStatus(g);
+      const isScheduled = statusInfo.kind === "scheduled";
+      const isLive = statusInfo.kind === "live";
+      const isFinal = statusInfo.kind === "final";
+
+      const awayWon = !isScheduled && awayScore > homeScore;
+      const homeWon = !isScheduled && homeScore > awayScore;
+      const awayCls = isScheduled ? "scheduled" : awayWon ? "winner" : isFinal && homeWon ? "loser" : "";
+      const homeCls = isScheduled ? "scheduled" : homeWon ? "winner" : isFinal && awayWon ? "loser" : "";
+
       const isFav = favSet.has(away) || favSet.has(home);
 
       const badges = [];
       if (isFav) badges.push('<span class="micro-badge badge-fav" title="Equipo favorito">★</span>');
-      if (Number(g.overtime_periods) > 0) {
-        const otText = Number(g.overtime_periods) > 1 ? `${g.overtime_periods}OT` : "OT";
-        badges.push(`<span class="micro-badge badge-ot">${escapeHtml(otText)}</span>`);
-      } else if (g.is_close_game) {
+      if (g.is_close_game && !isScheduled) {
         badges.push('<span class="micro-badge badge-clutch">Clutch</span>');
       }
-      if (g.is_upset) {
+      if (g.is_upset && isFinal) {
         badges.push('<span class="micro-badge badge-upset">Upset</span>');
       }
 
       const story = storylineByGameId.get(g.game_id);
-      const subText = story?.top_performer || g.headline || `${g.away_team_name || away} @ ${g.home_team_name || home}`;
+      const topPerf = String(g.top_performer || story?.top_performer || "").trim();
+      const footerText = topPerf || (g.headline && !isScheduled ? String(g.headline).trim() : "");
+
+      const statusHtml = isLive
+        ? `<span class="status-tag status-live"><span class="live-pulse-dot"></span>${escapeHtml(statusInfo.badge)}</span>`
+        : isScheduled
+          ? `<span class="status-tag status-scheduled">${escapeHtml(statusInfo.badge)}</span>`
+          : `<span class="status-tag status-final">${escapeHtml(statusInfo.badge)}</span>`;
+
+      const detailHtml = statusInfo.detail
+        ? `<span class="status-detail mono">${escapeHtml(statusInfo.detail)}</span>`
+        : "";
 
       return `
         <button
           type="button"
-          class="game-card ${isFav ? "is-fav" : ""}"
+          class="game-card ${isFav ? "is-fav" : ""} ${isLive ? "is-live" : ""}"
           data-away="${escapeHtml(g.away_team_name || away)}"
           data-home="${escapeHtml(g.home_team_name || home)}"
           data-matchup="${escapeHtml(away)} @ ${escapeHtml(home)}"
+          data-status-kind="${escapeHtml(statusInfo.kind)}"
+          data-game-date="${escapeHtml(g.game_date || state.selectedSlateDate || "")}"
         >
           <div class="game-card-top">
-            <span class="game-date-tag mono">${escapeHtml(g.game_date || state.latestDate || "")}</span>
+            <div class="game-status-wrap">
+              ${statusHtml}
+              ${detailHtml}
+            </div>
             <div class="game-badges">${badges.join("")}</div>
           </div>
-          <div class="game-score-line">
-            <div class="game-team-block ${awayWon ? "winner" : ""}">
-              <span class="team-code">${escapeHtml(away)}</span>
-              <span class="team-score mono">${escapeHtml(awayScore)}</span>
-            </div>
-            <span class="score-dash">—</span>
-            <div class="game-team-block right ${homeWon ? "winner" : ""}">
-              <span class="team-code">${escapeHtml(home)}</span>
-              <span class="team-score mono">${escapeHtml(homeScore)}</span>
-            </div>
+
+          <div class="game-teams-stack">
+            ${renderTeamRow({
+              code: away,
+              name: g.away_team_name,
+              score: awayScore,
+              logo: g.away_logo,
+              rowClass: awayCls,
+              isScheduled,
+            })}
+            ${renderTeamRow({
+              code: home,
+              name: g.home_team_name,
+              score: homeScore,
+              logo: g.home_logo,
+              rowClass: homeCls,
+              isScheduled,
+            })}
           </div>
-          <div class="game-card-sub">${escapeHtml(subText)}</div>
+
+          ${
+            footerText
+              ? `
+            <div class="game-card-footer">
+              <span class="game-top-performer" title="${escapeHtml(footerText)}">${escapeHtml(footerText)}</span>
+              <span class="game-listen-cue" aria-hidden="true">
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none">
+                  <path d="M5.5 3.8v8.4L12 8 5.5 3.8Z" fill="currentColor" />
+                </svg>
+              </span>
+            </div>
+          `
+              : ""
+          }
         </button>
       `;
     })
@@ -1475,7 +1774,7 @@ function renderScoreboard() {
 }
 
 // ============================================================================
-// Health, Language, Sync ESPN, Connect AI Modal
+// Health, Language, Sync ESPN, Enhanced Connect AI Modal
 // ============================================================================
 
 async function loadHealth() {
@@ -1487,7 +1786,9 @@ async function loadHealth() {
     if (data.latest_date) {
       state.latestDate = data.latest_date;
       el.slateDateText.textContent = data.latest_date;
-      el.scoreboardDate.textContent = data.latest_date;
+      if (!state.selectedSlateDate) {
+        el.scoreboardDate.textContent = data.latest_date;
+      }
     }
 
     if (data.providers) {
@@ -1529,10 +1830,14 @@ function syncLanguageUi() {
   el.openInspectorLabel.textContent = t("inspectorBtn");
   el.scoreboardHeading.textContent = t("scoreboardHeading");
   el.scoreboardHint.textContent = t("scoreboardHint");
+  el.fetchModelsLabel.textContent = t("fetchModelsBtn");
+  el.fetchOllamaLabel.textContent = t("detectOllamaBtn");
 
   setOrbState(state.orbState);
   renderSubtitles();
   renderTopicPills();
+  renderDatePills();
+  renderScoreboard();
 }
 
 function renderTopicPills() {
@@ -1580,10 +1885,9 @@ async function syncNbaNow() {
     if (data.latest_date) {
       state.latestDate = data.latest_date;
       el.slateDateText.textContent = data.latest_date;
-      el.scoreboardDate.textContent = data.latest_date;
     }
     await Promise.allSettled([
-      loadSlate(),
+      loadSlate(null),
       fetch(`/api/briefing?language=${encodeURIComponent(state.language)}&with_audio=false&refresh=true`),
     ]);
     showToast(
@@ -1607,42 +1911,158 @@ async function syncNbaNow() {
   }
 }
 
-// --- Connect AI Modal ---
+// --- Enhanced Connect AI Modal with Dynamic Model Catalog ---
 
 function openConnectModal() {
   const initialProvider =
-    state.providers.llm && state.providers.llm !== "mock" ? state.providers.llm : "groq";
-  selectProviderInModal(initialProvider, true);
+    state.providers.llm && PROVIDER_META[state.providers.llm] ? state.providers.llm : "gemini";
+  el.providerSelect.value = initialProvider;
   el.providerApiKey.value = "";
+  el.customModelInput.value = "";
   el.ttsSelect.value = state.providers.tts || "edge";
   el.favoritesInput.value = state.favoriteTeams.join(", ");
   el.connectModal.classList.remove("hidden");
+
+  onModalProviderChange(initialProvider, {
+    preferModel: state.providers.llm === initialProvider ? state.providers.model : null,
+    explicitFetch: false,
+  });
 }
 
 function closeConnectModal() {
   el.connectModal.classList.add("hidden");
 }
 
-function selectProviderInModal(provider, keepCurrentModel = false) {
+function setModelsFetchStatus(text = "", kind = "") {
+  if (!text) {
+    el.modelsFetchStatus.classList.add("hidden");
+    el.modelsFetchStatus.textContent = "";
+    el.modelsFetchStatus.className = "catalog-badge hidden";
+    return;
+  }
+  el.modelsFetchStatus.textContent = text;
+  el.modelsFetchStatus.className = `catalog-badge ${kind ? `is-${kind}` : ""}`;
+}
+
+function onModalProviderChange(provider, { preferModel = null, explicitFetch = false } = {}) {
   state.selectedProviderInModal = provider;
-  const cards = el.providerGrid.querySelectorAll(".provider-card");
-  cards.forEach((c) => c.classList.toggle("selected", c.dataset.provider === provider));
+  const meta = PROVIDER_META[provider] || PROVIDER_META.gemini;
 
-  const cfg = PROVIDER_DEFAULTS[provider] || PROVIDER_DEFAULTS.groq;
-  el.apiKeyGroup.classList.toggle("hidden", !cfg.needsKey);
+  el.apiKeyGroup.classList.toggle("hidden", !meta.needsKey);
   el.ollamaGroup.classList.toggle("hidden", provider !== "ollama");
+  el.customModelGroup.classList.toggle("hidden", provider === "mock");
+  el.geminiModelHint.classList.toggle("hidden", provider !== "gemini");
 
-  if (keepCurrentModel && state.providers.llm === provider && state.providers.model) {
-    el.providerModelInput.value = state.providers.model;
-  } else {
-    el.providerModelInput.value = cfg.model;
+  fetchProviderModels(provider, { preferModel, explicitFetch });
+}
+
+async function fetchProviderModels(provider, { preferModel = null, explicitFetch = false } = {}) {
+  const reqId = ++state.modelCatalogRequestId;
+  const isOllama = provider === "ollama";
+
+  el.fetchModelsBtn.disabled = true;
+  el.fetchOllamaBtn.disabled = true;
+  if (explicitFetch) {
+    el.fetchModelsSpinner.classList.toggle("hidden", isOllama);
+    el.fetchOllamaSpinner.classList.toggle("hidden", !isOllama);
+    el.fetchModelsLabel.textContent = t("fetchingModels");
+  }
+  setModelsFetchStatus(state.language === "es" ? "Cargando catálogo…" : "Loading catalog…");
+
+  const apiKey = el.providerApiKey.value.trim();
+  const ollamaUrl = el.ollamaUrlInput.value.trim();
+
+  const payload = {
+    provider,
+    api_key: apiKey || null,
+    ollama_base_url: isOllama && ollamaUrl ? ollamaUrl : null,
+  };
+
+  try {
+    const res = await fetch("/api/config/models", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.detail || `HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    if (reqId !== state.modelCatalogRequestId) return;
+
+    const models = Array.isArray(data.models) ? data.models : [];
+    populateModelSelect(models, provider, preferModel);
+
+    if (data.error) {
+      setModelsFetchStatus(t("modelsFetchErr")(data.error.slice(0, 68)), "error");
+      if (explicitFetch) {
+        showToast(
+          state.language === "es"
+            ? `No se pudo consultar la API de ${provider}: ${data.error}`
+            : `Failed to fetch ${provider} models: ${data.error}`,
+          "error",
+          5000,
+        );
+      }
+    } else if (data.live_fetched) {
+      setModelsFetchStatus(t("modelsLoadedApi")(models.length), "success");
+      if (explicitFetch) {
+        showToast(t("modelsLoadedApi")(models.length), "success");
+      }
+    } else {
+      setModelsFetchStatus(t("modelsPresetsOnly")(models.length), "");
+      if (explicitFetch && PROVIDER_META[provider]?.needsKey && !apiKey) {
+        showToast(
+          state.language === "es"
+            ? "Introduce tu API key para consultar los modelos de tu cuenta."
+            : "Enter your API key to load models from your account.",
+          "info",
+        );
+      }
+    }
+  } catch (err) {
+    if (reqId !== state.modelCatalogRequestId) return;
+    populateModelSelect([], provider, preferModel);
+    setModelsFetchStatus(t("modelsFetchErr")(err.message), "error");
+  } finally {
+    if (reqId === state.modelCatalogRequestId) {
+      el.fetchModelsBtn.disabled = false;
+      el.fetchOllamaBtn.disabled = false;
+      el.fetchModelsSpinner.classList.add("hidden");
+      el.fetchOllamaSpinner.classList.add("hidden");
+      el.fetchModelsLabel.textContent = t("fetchModelsBtn");
+    }
+  }
+}
+
+function populateModelSelect(models, provider, preferModel = null) {
+  const list = Array.isArray(models) && models.length
+    ? [...models]
+    : [{ id: PROVIDER_META[provider]?.defaultModel || "mock-deterministic", label: PROVIDER_META[provider]?.defaultModel || "mock-deterministic" }];
+
+  const desired = preferModel || (state.providers.llm === provider ? state.providers.model : null);
+  if (desired && !list.some((m) => m.id === desired)) {
+    list.unshift({ id: desired, label: `${desired} (actual)` });
+  }
+
+  el.providerModelSelect.innerHTML = list
+    .map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label || m.id)}</option>`)
+    .join("");
+
+  if (desired && list.some((m) => m.id === desired)) {
+    el.providerModelSelect.value = desired;
+  } else if (list.length) {
+    el.providerModelSelect.value = list[0].id;
   }
 }
 
 async function saveProviderAndFavorites(overrideProvider = null) {
-  const provider = overrideProvider || state.selectedProviderInModal;
+  const provider = overrideProvider || el.providerSelect.value || state.selectedProviderInModal;
   const apiKey = el.providerApiKey.value.trim();
-  const model = el.providerModelInput.value.trim();
+  const customModel = el.customModelInput.value.trim();
+  const selectedModel = el.providerModelSelect.value.trim();
+  const model = provider === "mock" ? "mock-deterministic" : customModel || selectedModel;
   const ttsProvider = el.ttsSelect.value;
   const ollamaUrl = el.ollamaUrlInput.value.trim();
 
@@ -1668,7 +2088,6 @@ async function saveProviderAndFavorites(overrideProvider = null) {
       providerPayload.ollama_base_url = ollamaUrl;
     }
     if (provider !== "groq") {
-      // Default to instant browser voice input for non-Groq unless user uses Groq Whisper
       providerPayload.stt_provider = "mock";
     }
 
@@ -2104,18 +2523,58 @@ function bindEvents() {
     }
   });
 
-  // Scoreboard Game Card -> ask voice agent aloud about that exact game
+  // Date Switcher Pills in Right Sidebar -> fetch GET /api/slate?date={date}
+  el.datePillsBar.addEventListener("click", (e) => {
+    const pill = e.target.closest(".date-pill");
+    if (!pill) return;
+    const dateVal = pill.getAttribute("data-date");
+    if (dateVal && dateVal !== state.selectedSlateDate) {
+      loadSlate(dateVal);
+    }
+  });
+
+  // Graceful offline fallback for NBA team logos (capture phase catches <img> load errors)
+  el.scoreboardGrid.addEventListener(
+    "error",
+    (e) => {
+      const target = e.target;
+      if (!target || target.tagName !== "IMG" || !target.classList.contains("team-logo")) return;
+      target.style.display = "none";
+      const monogram = target.nextElementSibling;
+      if (monogram && monogram.classList.contains("team-monogram")) {
+        monogram.classList.add("visible");
+      }
+    },
+    true,
+  );
+
+  // Right Sidebar Game Card -> ask voice agent aloud about that exact game
   el.scoreboardGrid.addEventListener("click", (e) => {
     const card = e.target.closest(".game-card");
     if (!card) return;
     const away = card.getAttribute("data-away") || "";
     const home = card.getAttribute("data-home") || "";
     const matchup = card.getAttribute("data-matchup") || `${away} vs ${home}`;
+    const statusKind = card.getAttribute("data-status-kind") || "final";
     unlockAudioPlayback();
-    const q =
-      state.language === "es"
-        ? `Cuéntame cómo fue el partido ${matchup} entre ${away} y ${home}, y quién destacó.`
-        : `Tell me about the ${matchup} game between ${away} and ${home}, and who stood out.`;
+
+    let q;
+    if (statusKind === "scheduled") {
+      q =
+        state.language === "es"
+          ? `Hazme una previa rápida del próximo partido ${matchup} entre ${away} y ${home}.`
+          : `Give me a quick preview of the upcoming ${matchup} game between ${away} and ${home}.`;
+    } else if (statusKind === "live") {
+      q =
+        state.language === "es"
+          ? `¿Cómo va en vivo el partido ${matchup} entre ${away} y ${home}, y quién está destacando?`
+          : `How is the live ${matchup} game between ${away} and ${home} going, and who is standing out?`;
+    } else {
+      q =
+        state.language === "es"
+          ? `Cuéntame cómo fue el partido ${matchup} entre ${away} y ${home}, y quién destacó.`
+          : `Tell me about the ${matchup} game between ${away} and ${home}, and who stood out.`;
+    }
     sendSpokenTextTurn(q);
   });
 
@@ -2128,16 +2587,23 @@ function bindEvents() {
     if (e.target === el.connectModal) closeConnectModal();
   });
 
-  el.providerGrid.addEventListener("click", (e) => {
-    const card = e.target.closest(".provider-card");
-    if (!card) return;
-    selectProviderInModal(card.dataset.provider, false);
+  el.providerSelect.addEventListener("change", () => {
+    el.customModelInput.value = "";
+    onModalProviderChange(el.providerSelect.value, { preferModel: null, explicitFetch: false });
   });
 
-  el.ollamaPresets.addEventListener("click", (e) => {
-    const chip = e.target.closest(".preset-chip");
-    if (!chip) return;
-    el.providerModelInput.value = chip.dataset.model || "qwen3.5:4b";
+  el.fetchModelsBtn.addEventListener("click", () => {
+    fetchProviderModels(el.providerSelect.value, {
+      preferModel: el.providerModelSelect.value || null,
+      explicitFetch: true,
+    });
+  });
+
+  el.fetchOllamaBtn.addEventListener("click", () => {
+    fetchProviderModels("ollama", {
+      preferModel: el.providerModelSelect.value || null,
+      explicitFetch: true,
+    });
   });
 
   el.connectForm.addEventListener("submit", (e) => {

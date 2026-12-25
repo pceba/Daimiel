@@ -910,6 +910,14 @@ class NBAWarehouse:
         row = self._conn.execute("SELECT MAX(game_date) FROM games").fetchone()
         return row[0] if row and row[0] is not None else None
 
+    def get_available_dates(self, limit: int = 7) -> list[str]:
+        """Return distinct synced game dates ordered from newest to oldest."""
+        rows = self._conn.execute(
+            "SELECT DISTINCT game_date FROM games ORDER BY game_date DESC LIMIT ?",
+            [max(1, int(limit))],
+        ).fetchall()
+        return [str(r[0]) for r in rows if r and r[0] is not None]
+
     def get_nightly_slate(self, game_date: str | None = None) -> list[GameSummary]:
         target_date = game_date or self.get_latest_game_date()
         if not target_date:
@@ -1271,6 +1279,26 @@ class NBAWarehouse:
         if not games:
             return []
 
+        # Prioritize completed or in-progress games; avoid ranking 0-0 scheduled matchups as storylines
+        active_games = [
+            g
+            for g in games
+            if not str(g.status).upper().startswith("SCHEDULED")
+            and (g.home_score + g.away_score) > 0
+        ]
+        if not active_games and game_date is None:
+            for alt_date in self.get_available_dates(limit=7):
+                alt_games = [
+                    g
+                    for g in self.get_nightly_slate(game_date=alt_date)
+                    if not str(g.status).upper().startswith("SCHEDULED")
+                    and (g.home_score + g.away_score) > 0
+                ]
+                if alt_games:
+                    active_games = alt_games
+                    break
+        games = active_games or games
+
         fav_set = {
             code
             for t in (favorite_teams or [])
@@ -1299,6 +1327,8 @@ class NBAWarehouse:
 
             favorite_boost = g.home_team in fav_set or g.away_team in fav_set
             tags: list[str] = []
+            if str(g.status).upper().startswith("LIVE"):
+                tags.append("LIVE")
             if g.overtime_periods > 0:
                 tags.append("OT" if g.overtime_periods == 1 else f"{g.overtime_periods}OT")
             if g.is_close_game:

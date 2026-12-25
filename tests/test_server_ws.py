@@ -90,8 +90,22 @@ def test_slate_and_provider_config_endpoints(client: TestClient) -> None:
     assert slate_resp.status_code == 200
     slate = slate_resp.json()
     assert slate["date"] == FLAGSHIP_DATE
+    assert FLAGSHIP_DATE in slate["available_dates"]
     assert len(slate["games"]) >= 5
+    assert slate["games"][0]["home_logo"].startswith("https://a.espncdn.com/")
+    assert slate["games"][0]["away_logo"].startswith("https://a.espncdn.com/")
     assert len(slate["storylines"]) >= 5
+
+    models_resp = client.post(
+        "/api/config/models",
+        json={"provider": "gemini"},
+    )
+    assert models_resp.status_code == 200
+    mdata = models_resp.json()
+    assert mdata["provider"] == "gemini"
+    model_ids = [m["id"] for m in mdata["models"]]
+    assert "gemini-3-flash-preview" in model_ids
+    assert "gemini-2.5-pro" in model_ids
 
     prov_resp = client.post(
         "/api/config/provider",
