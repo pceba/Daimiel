@@ -1,0 +1,823 @@
+"""FastAPI REST & Real-Time WebSocket Streaming Voice Server for NBA Morning Voice Agent."""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import json
+import logging
+import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
+from pathlib import Path
+from typing import Any, Literal
+
+from fastapi import (
+    FastAPI,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+)
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from nba_voice_agent.agent import NBAVoiceAgent
+from nba_voice_agent.briefing import MorningBriefingService
+from nba_voice_agent.config import PROJECT_ROOT, Settings, get_settings
+from nba_voice_agent.entities import NBAEntityResolver
+from nba_voice_agent.ingest.snapshot_builder import build_eval_snapshot
+from nba_voice_agent.ingest.sync_nba import sync_nba_data
+from nba_voice_agent.retrieval import HybridRetriever
+from nba_voice_agent.schemas import TurnResponse
+from nba_voice_agent.telemetry import TelemetryStore, summarize_latencies
+from nba_voice_agent.tools import NBAToolbox
+from nba_voice_agent.warehouse import NBAWarehouse
+
+logger = logging.getLogger(__name__)
+
+_MIME_TO_FILENAME: dict[str, str] = {
+    "audio/webm": "audio.webm",
+    "audio/ogg": "audio.ogg",
+    "audio/mp4": "audio.mp4",
+    "audio/mpeg": "audio.mp3",
+    "audio/mp3": "audio.mp3",
+    "audio/wav": "audio.wav",
+    "audio/x-wav": "audio.wav",
+}
+
+
+# ---------------------------------------------------------------------------
+# Request / Response Models
+# ---------------------------------------------------------------------------
+
+
+class ChatRequest(BaseModel):
+    message: str
+    session_id: str | None = None
+    language: Literal["es", "en"] | None = None
+    with_audio: bool = False
+
+
+class SyncRequest(BaseModel):
+    date: str | None = None
+    source: Literal["espn", "snapshot"] = "espn"
+
+
+class FavoritesConfigRequest(BaseModel):
+    favorite_teams: list[str] = Field(default_factory=list)
+    language: Literal["es", "en"] | None = None
+
+
+# ---------------------------------------------------------------------------
+# Internal Helpers
+# ---------------------------------------------------------------------------
+
+
+def _normalize_language(
+    value: str | None, *, default: Literal["es", "en"] | None = None
+) -> Literal["es", "en"] | None:
+    if value is None:
+        return default
+    cleaned = value.strip().lower()
+    if not cleaned:
+        return default
+    if cleaned in ("es", "en"):
+        return cleaned  # type: ignore[return-value]
+    raise HTTPException(status_code=422, detail=f"Unsupported language: {value!r}")
+
+
+def _filename_from_mime(mime_type: str | None) -> str:
+    if not mime_type:
+        return "audio.webm"
+    base_mime = mime_type.split(";", 1)[0].strip().lower()
+    return _MIME_TO_FILENAME.get(base_mime, "audio.webm")
+
+
+def _audio_mime_for_path(audio_path: Path) -> str:
+    ext = audio_path.suffix.lower()
+    if ext == ".mp3":
+        return "audio/mpeg"
+    if ext == ".wav":
+        return "audio/wav"
+    if ext == ".ogg":
+        return "audio/ogg"
+    return "audio/mpeg"
+
+
+def _bootstrap_if_missing(settings: Settings) -> None:
+    """Automatically build the deterministic eval snapshot if settings.db_path does not exist."""
+    if not settings.db_path.exists():
+        logger.info("Bootstrapping NBA eval snapshot at %s", settings.db_path)
+        build_eval_snapshot(db_path=settings.db_path, corpus_path=settings.corpus_path)
+
+
+def _reload_data_services(app: FastAPI) -> None:
+    """Re-open DuckDB warehouse & reload HybridRetriever + entity resolver on app.state."""
+    settings: Settings = app.state.settings
+    _bootstrap_if_missing(settings)
+
+    warehouse = NBAWarehouse(db_path=settings.db_path, read_only=True)
+    retriever = HybridRetriever.from_jsonl(settings.corpus_path)
+
+    app.state.warehouse = warehouse
+    app.state.retriever = retriever
+
+    agent: NBAVoiceAgent = app.state.agent
+    agent.warehouse = warehouse
+    agent.retriever = retriever
+    agent.toolbox = NBAToolbox(
+        warehouse=warehouse,
+        retriever=retriever,
+        default_rag_mode=agent.rag_mode,
+    )
+    agent.entity_resolver = NBAEntityResolver(
+        known_players=warehouse.get_active_roster_names()
+    )
+
+    briefing_service: MorningBriefingService = app.state.briefing_service
+    briefing_service.warehouse = warehouse
+    briefing_service.retriever = retriever
+    briefing_service.toolbox = NBAToolbox(warehouse=warehouse, retriever=retriever)
+
+
+# ---------------------------------------------------------------------------
+# FastAPI Application Factory
+# ---------------------------------------------------------------------------
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Create and wire the FastAPI REST + WebSocket NBA Voice Agent application."""
+    active_settings = settings.model_copy(deep=True) if settings is not None else get_settings()
+    _bootstrap_if_missing(active_settings)
+
+    warehouse = NBAWarehouse(db_path=active_settings.db_path, read_only=True)
+    retriever = HybridRetriever.from_jsonl(active_settings.corpus_path)
+    telemetry = TelemetryStore(active_settings.trace_path)
+    agent = NBAVoiceAgent(
+        settings=active_settings,
+        warehouse=warehouse,
+        retriever=retriever,
+        telemetry=telemetry,
+    )
+    briefing_service = MorningBriefingService(
+        settings=active_settings,
+        warehouse=warehouse,
+        retriever=retriever,
+        tts_provider=agent.tts_provider,
+    )
+
+    @asynccontextmanager
+    async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
+        if getattr(fastapi_app.state.warehouse, "_closed", False):
+            _reload_data_services(fastapi_app)
+        try:
+            yield
+        finally:
+            wh = getattr(fastapi_app.state, "warehouse", None)
+            if wh is not None:
+                with suppress(Exception):
+                    wh.close()
+
+    fastapi_app = FastAPI(
+        title="NBA Morning Voice Agent",
+        description="Real-time streaming NBA Morning Voice Agent with DuckDB analytics, Hybrid RAG, grounding verification, and telemetry.",
+        version="0.1.0",
+        lifespan=lifespan,
+    )
+
+    fastapi_app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    fastapi_app.state.settings = active_settings
+    fastapi_app.state.warehouse = warehouse
+    fastapi_app.state.retriever = retriever
+    fastapi_app.state.telemetry = telemetry
+    fastapi_app.state.agent = agent
+    fastapi_app.state.briefing_service = briefing_service
+    fastapi_app.state.sync_lock = asyncio.Lock()
+    fastapi_app.state.eval_summary_path = PROJECT_ROOT / "reports" / "eval_summary.json"
+
+    # -----------------------------------------------------------------------
+    # REST Endpoints
+    # -----------------------------------------------------------------------
+
+    @fastapi_app.get("/health")
+    async def health() -> dict[str, Any]:
+        st: Settings = fastapi_app.state.settings
+        wh: NBAWarehouse = fastapi_app.state.warehouse
+        return {
+            "status": "ok",
+            "latest_date": wh.get_latest_game_date(),
+            "providers": {
+                "llm": st.llm_provider,
+                "stt": st.stt_provider,
+                "tts": st.tts_provider,
+            },
+            "favorite_teams": list(st.favorite_teams),
+            "language": st.language,
+        }
+
+    @fastapi_app.get("/api/briefing")
+    async def get_briefing(
+        date: str | None = Query(default=None),
+        language: str | None = Query(default=None),
+        with_audio: bool = Query(default=True),
+        refresh: bool = Query(default=False),
+    ) -> dict[str, Any]:
+        st: Settings = fastapi_app.state.settings
+        svc: MorningBriefingService = fastapi_app.state.briefing_service
+
+        target_date = date.strip() if date and date.strip() else None
+        resolved_lang = _normalize_language(language, default=st.language) or st.language
+
+        t0 = time.perf_counter()
+        briefing, was_cached = await svc.generate_briefing(
+            game_date=target_date,
+            language=resolved_lang,
+            favorite_teams=list(st.favorite_teams),
+            with_audio=with_audio,
+            force_refresh=refresh,
+        )
+
+        audio_b64: str | None = None
+        audio_mime: str | None = None
+        if with_audio and briefing.audio_path:
+            apath = Path(briefing.audio_path)
+            if apath.is_file():
+                raw_audio = apath.read_bytes()
+                if raw_audio:
+                    audio_b64 = base64.b64encode(raw_audio).decode("ascii")
+                    audio_mime = _audio_mime_for_path(apath)
+
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        return {
+            "briefing": briefing.model_dump(),
+            "audio_b64": audio_b64,
+            "audio_mime": audio_mime,
+            "cached": was_cached,
+            "load_ms": round(elapsed_ms, 2),
+        }
+
+    @fastapi_app.post("/api/chat", response_model=TurnResponse)
+    async def post_chat(req: ChatRequest) -> TurnResponse:
+        text = req.message.strip()
+        if not text:
+            raise HTTPException(status_code=400, detail="Message must not be empty.")
+        sid = (req.session_id or "default").strip() or "default"
+        ag: NBAVoiceAgent = fastapi_app.state.agent
+        return await ag.run_turn(
+            text,
+            session_id=sid,
+            language=req.language,
+            with_audio=req.with_audio,
+        )
+
+    @fastapi_app.post("/api/voice/turn", response_model=TurnResponse)
+    async def post_voice_turn(
+        audio: UploadFile = File(...),
+        session_id: str = Form("default"),
+        language: str | None = Form(None),
+        with_audio: bool = Form(True),
+    ) -> TurnResponse:
+        audio_bytes = await audio.read()
+        if not audio_bytes:
+            raise HTTPException(status_code=400, detail="Uploaded audio file is empty.")
+
+        resolved_lang = _normalize_language(language, default=None)
+        sid = (session_id or "default").strip() or "default"
+        filename = audio.filename or _filename_from_mime(audio.content_type)
+        ag: NBAVoiceAgent = fastapi_app.state.agent
+        return await ag.run_voice_turn(
+            audio_bytes,
+            session_id=sid,
+            language=resolved_lang,
+            with_audio=with_audio,
+            filename=filename,
+        )
+
+    @fastapi_app.post("/api/sync")
+    async def post_sync(req: SyncRequest) -> dict[str, Any]:
+        st: Settings = fastapi_app.state.settings
+        lock: asyncio.Lock = fastapi_app.state.sync_lock
+
+        async with lock:
+            # Close read-only handle before DuckDB write/rebuild (critical on Windows)
+            with suppress(Exception):
+                fastapi_app.state.warehouse.close()
+
+            try:
+                if req.source == "snapshot":
+                    counts = await asyncio.to_thread(
+                        build_eval_snapshot,
+                        st.db_path,
+                        st.corpus_path,
+                    )
+                else:
+                    dates = [req.date.strip()] if req.date and req.date.strip() else None
+                    counts = await asyncio.to_thread(
+                        sync_nba_data,
+                        db_path=st.db_path,
+                        corpus_path=st.corpus_path,
+                        dates=dates,
+                    )
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"NBA data sync ({req.source}) failed: {exc}",
+                ) from exc
+            finally:
+                _reload_data_services(fastapi_app)
+
+            latest_date = fastapi_app.state.warehouse.get_latest_game_date()
+            return {
+                "status": "ok",
+                "counts": counts,
+                "latest_date": latest_date,
+            }
+
+    @fastapi_app.get("/api/traces")
+    async def get_traces(limit: int = Query(default=25, ge=1, le=500)) -> dict[str, Any]:
+        store: TelemetryStore = fastapi_app.state.telemetry
+        traces = store.get_recent_traces(limit=limit)
+        return {
+            "traces": [t.model_dump() for t in traces],
+            "summary": summarize_latencies(traces),
+        }
+
+    @fastapi_app.get("/api/evals/latest")
+    async def get_latest_evals() -> dict[str, Any]:
+        eval_path: Path = Path(fastapi_app.state.eval_summary_path)
+        if not eval_path.is_file():
+            return {
+                "available": False,
+                "variants": [],
+                "generated_at_utc": None,
+            }
+        try:
+            payload = json.loads(eval_path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            logger.warning("Failed to parse eval summary at %s: %s", eval_path, exc)
+            return {
+                "available": False,
+                "variants": [],
+                "generated_at_utc": None,
+            }
+        if isinstance(payload, dict):
+            payload.setdefault("available", True)
+            payload.setdefault("variants", [])
+            payload.setdefault("generated_at_utc", None)
+            return payload
+        return {
+            "available": False,
+            "variants": [],
+            "generated_at_utc": None,
+        }
+
+    @fastapi_app.post("/api/config/favorites")
+    async def update_favorites(req: FavoritesConfigRequest) -> dict[str, Any]:
+        st: Settings = fastapi_app.state.settings
+        deduped: list[str] = []
+        seen: set[str] = set()
+        for team in req.favorite_teams:
+            code = str(team).strip().upper()
+            if code and code not in seen:
+                seen.add(code)
+                deduped.append(code)
+
+        st.favorite_teams = deduped
+        if req.language in ("es", "en"):
+            st.language = req.language
+
+        return {
+            "favorite_teams": list(st.favorite_teams),
+            "language": st.language,
+        }
+
+    # -----------------------------------------------------------------------
+    # WebSocket Streaming Voice Endpoint: WS /ws/voice/{session_id}
+    # -----------------------------------------------------------------------
+
+    @fastapi_app.websocket("/ws/voice/{session_id}")
+    async def ws_voice(websocket: WebSocket, session_id: str) -> None:
+        await websocket.accept()
+
+        send_lock = asyncio.Lock()
+        active_task: asyncio.Task[None] | None = None
+        active_cancel_event: asyncio.Event | None = None
+
+        async def _safe_send(payload: dict[str, Any]) -> bool:
+            async with send_lock:
+                try:
+                    await websocket.send_json(payload)
+                    return True
+                except (WebSocketDisconnect, RuntimeError):
+                    return False
+
+        async def _cancel_active_task() -> None:
+            nonlocal active_task, active_cancel_event
+            if active_cancel_event is not None:
+                active_cancel_event.set()
+            task = active_task
+            active_task = None
+            active_cancel_event = None
+            if task is not None and not task.done():
+                task.cancel()
+                with suppress(asyncio.CancelledError, Exception):
+                    await task
+
+        async def _stream_agent_turn(
+            user_text: str,
+            *,
+            lang: Literal["es", "en"] | None,
+            with_audio: bool,
+            stt_ms: float,
+            cancel_event: asyncio.Event,
+        ) -> None:
+            ag: NBAVoiceAgent = fastapi_app.state.agent
+            await _safe_send(
+                {"type": "status", "stage": "thinking", "detail": "Processing NBA query"}
+            )
+            async for event in ag.stream_turn(
+                user_text,
+                session_id=session_id,
+                language=lang,
+                with_audio=with_audio,
+                stt_ms=stt_ms,
+                cancel_event=cancel_event,
+            ):
+                if cancel_event.is_set():
+                    return
+
+                etype = event.get("type")
+                if etype == "tool_call":
+                    rec = event["record"]
+                    await _safe_send(
+                        {"type": "status", "stage": "tools", "detail": rec.tool_name}
+                    )
+                    await _safe_send({"type": "tool_call", "record": rec.model_dump()})
+                elif etype == "sentence":
+                    idx = int(event["index"])
+                    await _safe_send(
+                        {
+                            "type": "status",
+                            "stage": "speaking",
+                            "detail": f"Sentence {idx + 1}",
+                        }
+                    )
+                    await _safe_send(
+                        {
+                            "type": "sentence",
+                            "index": idx,
+                            "text": event["text"],
+                            "audio_b64": event.get("audio_b64"),
+                            "audio_mime": event.get("audio_mime"),
+                            "ttfa_ms": event.get("ttfa_ms"),
+                        }
+                    )
+                elif etype == "interrupted":
+                    return
+                elif etype == "turn_complete":
+                    resp: TurnResponse = event["response"]
+                    await _safe_send(
+                        {"type": "turn_complete", "response": resp.model_dump()}
+                    )
+                    await _safe_send(
+                        {"type": "status", "stage": "idle", "detail": "turn_complete"}
+                    )
+
+        async def _run_text_turn(
+            user_text: str,
+            lang: Literal["es", "en"] | None,
+            with_audio: bool,
+            cancel_event: asyncio.Event,
+        ) -> None:
+            try:
+                await _stream_agent_turn(
+                    user_text,
+                    lang=lang,
+                    with_audio=with_audio,
+                    stt_ms=0.0,
+                    cancel_event=cancel_event,
+                )
+            except asyncio.CancelledError:
+                return
+            except Exception as exc:
+                if not cancel_event.is_set():
+                    await _safe_send({"type": "error", "message": str(exc)})
+                    await _safe_send({"type": "status", "stage": "idle", "detail": "error"})
+
+        async def _run_audio_turn(
+            audio_b64: str,
+            mime_type: str | None,
+            lang: Literal["es", "en"] | None,
+            with_audio: bool,
+            cancel_event: asyncio.Event,
+        ) -> None:
+            try:
+                st: Settings = fastapi_app.state.settings
+                ag: NBAVoiceAgent = fastapi_app.state.agent
+                wh: NBAWarehouse = fastapi_app.state.warehouse
+
+                await _safe_send(
+                    {"type": "status", "stage": "stt", "detail": "Transcribing audio"}
+                )
+                try:
+                    audio_bytes = base64.b64decode(audio_b64, validate=False)
+                except Exception as exc:
+                    await _safe_send(
+                        {"type": "error", "message": f"Invalid base64 audio payload: {exc}"}
+                    )
+                    await _safe_send({"type": "status", "stage": "idle", "detail": "error"})
+                    return
+
+                if not audio_bytes:
+                    await _safe_send({"type": "error", "message": "Empty audio payload."})
+                    await _safe_send({"type": "status", "stage": "idle", "detail": "error"})
+                    return
+
+                roster_names = wh.get_active_roster_names()
+                stt_lang = lang or st.language
+                filename = _filename_from_mime(mime_type)
+                stt_res = await ag.stt_provider.transcribe(
+                    audio_bytes,
+                    language=stt_lang,
+                    roster_names=roster_names,
+                    filename=filename,
+                )
+                if cancel_event.is_set():
+                    return
+
+                await _safe_send(
+                    {
+                        "type": "transcript",
+                        "text": stt_res.text,
+                        "stt_ms": stt_res.latency_ms,
+                        "roster_prompt_used": stt_res.roster_prompt_used,
+                    }
+                )
+                if not stt_res.text.strip():
+                    await _safe_send(
+                        {"type": "error", "message": "Empty transcription from STT provider."}
+                    )
+                    await _safe_send({"type": "status", "stage": "idle", "detail": "error"})
+                    return
+
+                await _stream_agent_turn(
+                    stt_res.text,
+                    lang=lang,
+                    with_audio=with_audio,
+                    stt_ms=stt_res.latency_ms,
+                    cancel_event=cancel_event,
+                )
+            except asyncio.CancelledError:
+                return
+            except Exception as exc:
+                if not cancel_event.is_set():
+                    await _safe_send({"type": "error", "message": str(exc)})
+                    await _safe_send({"type": "status", "stage": "idle", "detail": "error"})
+
+        async def _run_briefing_stream(
+            game_date: str | None,
+            lang: Literal["es", "en"],
+            with_audio: bool,
+            refresh: bool,
+            cancel_event: asyncio.Event,
+        ) -> None:
+            try:
+                st: Settings = fastapi_app.state.settings
+                svc: MorningBriefingService = fastapi_app.state.briefing_service
+                ag: NBAVoiceAgent = fastapi_app.state.agent
+
+                t0 = time.perf_counter()
+                await _safe_send(
+                    {
+                        "type": "status",
+                        "stage": "thinking",
+                        "detail": "Loading morning briefing",
+                    }
+                )
+                briefing, _was_cached = await svc.generate_briefing(
+                    game_date=game_date,
+                    language=lang,
+                    favorite_teams=list(st.favorite_teams),
+                    with_audio=False,
+                    force_refresh=refresh,
+                )
+                if cancel_event.is_set():
+                    return
+
+                session = ag.get_session(session_id)
+                session.active_turn_sentences = []
+                tts_voice = st.tts_voice_es if lang == "es" else st.tts_voice_en
+
+                for idx, sentence in enumerate(briefing.sentences):
+                    if cancel_event.is_set():
+                        return
+
+                    sent_audio_parts: list[bytes] = []
+                    sent_mime: str | None = None
+                    ttfa_ms: float | None = None
+
+                    if with_audio:
+                        first_chunk = idx == 0
+                        async for chunk in svc.tts_provider.synthesize_stream(
+                            sentence,
+                            voice=tts_voice,
+                            sentence_index=idx,
+                        ):
+                            if cancel_event.is_set():
+                                return
+                            sent_audio_parts.append(chunk.audio_bytes)
+                            sent_mime = chunk.mime_type
+                            if first_chunk:
+                                ttfa_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+                                first_chunk = False
+                    elif idx == 0:
+                        ttfa_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+
+                    sent_audio = b"".join(sent_audio_parts)
+                    session.active_turn_sentences.append(sentence)
+
+                    await _safe_send(
+                        {
+                            "type": "status",
+                            "stage": "speaking",
+                            "detail": f"Briefing sentence {idx + 1}",
+                        }
+                    )
+                    await _safe_send(
+                        {
+                            "type": "sentence",
+                            "index": idx,
+                            "text": sentence,
+                            "audio_b64": (
+                                base64.b64encode(sent_audio).decode("ascii")
+                                if sent_audio
+                                else None
+                            ),
+                            "audio_mime": sent_mime if sent_audio else None,
+                            "ttfa_ms": ttfa_ms,
+                        }
+                    )
+
+                if not cancel_event.is_set():
+                    await _safe_send(
+                        {
+                            "type": "status",
+                            "stage": "idle",
+                            "detail": "briefing_complete",
+                        }
+                    )
+            except asyncio.CancelledError:
+                return
+            except Exception as exc:
+                if not cancel_event.is_set():
+                    await _safe_send({"type": "error", "message": str(exc)})
+                    await _safe_send({"type": "status", "stage": "idle", "detail": "error"})
+
+        try:
+            while True:
+                raw_msg = await websocket.receive_text()
+                try:
+                    msg = json.loads(raw_msg)
+                except json.JSONDecodeError:
+                    await _safe_send({"type": "error", "message": "Invalid JSON message."})
+                    continue
+
+                if not isinstance(msg, dict):
+                    await _safe_send(
+                        {"type": "error", "message": "WebSocket payload must be a JSON object."}
+                    )
+                    continue
+
+                msg_type = msg.get("type")
+
+                if msg_type == "barge_in":
+                    try:
+                        completed = max(0, int(msg.get("spoken_sentences_completed", 0)))
+                    except (TypeError, ValueError):
+                        completed = 0
+                    await _cancel_active_task()
+                    ag: NBAVoiceAgent = fastapi_app.state.agent
+                    truncated = ag.handle_barge_in(session_id, completed)
+                    await _safe_send(
+                        {
+                            "type": "interrupted",
+                            "kept_sentences": completed,
+                            "truncated_text": truncated,
+                        }
+                    )
+                    await _safe_send(
+                        {
+                            "type": "status",
+                            "stage": "idle",
+                            "detail": f"interrupted_at_{completed}",
+                        }
+                    )
+                    continue
+
+                if msg_type == "text_turn":
+                    text = str(msg.get("text") or "").strip()
+                    if not text:
+                        await _safe_send(
+                            {"type": "error", "message": "text_turn requires non-empty 'text'."}
+                        )
+                        continue
+                    raw_lang = msg.get("language")
+                    lang: Literal["es", "en"] | None = (
+                        raw_lang if raw_lang in ("es", "en") else None
+                    )
+                    with_audio = bool(msg.get("with_audio", True))
+
+                    await _cancel_active_task()
+                    cancel_event = asyncio.Event()
+                    active_cancel_event = cancel_event
+                    active_task = asyncio.create_task(
+                        _run_text_turn(text, lang, with_audio, cancel_event)
+                    )
+                    continue
+
+                if msg_type == "audio_turn":
+                    audio_b64 = msg.get("audio_b64")
+                    if not isinstance(audio_b64, str) or not audio_b64.strip():
+                        await _safe_send(
+                            {
+                                "type": "error",
+                                "message": "audio_turn requires non-empty base64 'audio_b64'.",
+                            }
+                        )
+                        continue
+                    raw_lang = msg.get("language")
+                    lang = raw_lang if raw_lang in ("es", "en") else None
+                    mime_type = str(msg.get("mime_type") or "audio/webm")
+                    with_audio = bool(msg.get("with_audio", True))
+
+                    await _cancel_active_task()
+                    cancel_event = asyncio.Event()
+                    active_cancel_event = cancel_event
+                    active_task = asyncio.create_task(
+                        _run_audio_turn(
+                            audio_b64, mime_type, lang, with_audio, cancel_event
+                        )
+                    )
+                    continue
+
+                if msg_type == "briefing":
+                    st: Settings = fastapi_app.state.settings
+                    raw_lang = msg.get("language")
+                    b_lang: Literal["es", "en"] = (
+                        raw_lang if raw_lang in ("es", "en") else st.language
+                    )
+                    with_audio = bool(msg.get("with_audio", True))
+                    refresh = bool(msg.get("refresh", False))
+                    raw_date = msg.get("date")
+                    b_date = (
+                        str(raw_date).strip()
+                        if isinstance(raw_date, str) and raw_date.strip()
+                        else None
+                    )
+
+                    await _cancel_active_task()
+                    cancel_event = asyncio.Event()
+                    active_cancel_event = cancel_event
+                    active_task = asyncio.create_task(
+                        _run_briefing_stream(
+                            b_date, b_lang, with_audio, refresh, cancel_event
+                        )
+                    )
+                    continue
+
+                await _safe_send(
+                    {"type": "error", "message": f"Unsupported message type: {msg_type!r}"}
+                )
+        except WebSocketDisconnect:
+            pass
+        finally:
+            await _cancel_active_task()
+
+    # -----------------------------------------------------------------------
+    # Static Frontend Serving (registered LAST so API & WS routes take priority)
+    # -----------------------------------------------------------------------
+
+    web_dir = PROJECT_ROOT / "web"
+    if web_dir.is_dir():
+        fastapi_app.mount(
+            "/",
+            StaticFiles(directory=str(web_dir), html=True),
+            name="web",
+        )
+
+    return fastapi_app
+
+
+app = create_app()
