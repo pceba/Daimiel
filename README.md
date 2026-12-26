@@ -1,9 +1,22 @@
-# NBA Morning Voice Agent
+<p align="center">
+  <img src="docs/brand/daimiel-logo.png" width="96" alt="Daimiel — NBA Morning Voice Agent logo">
+</p>
 
-[![CI](https://github.com/pceba/nba-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/pceba/nba-agent/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+<h1 align="center">Daimiel</h1>
 
-> A real-time, voice-first **NBA Morning Briefing & Conversational AI Agent** built on a **$0/month production stack** — combining live same-day ESPN NBA data, embedded **DuckDB** SQL analytics, **Hybrid RAG** (BM25 + dense vectors + RRF), **WebSocket sentence-level audio streaming**, mid-turn **barge-in memory truncation**, deterministic **numeric grounding verification**, and a **37-case × 4-variant evaluation suite**.
+<p align="center">
+  <a href="https://github.com/pceba/Daimiel/actions/workflows/ci.yml"><img src="https://github.com/pceba/Daimiel/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
+</p>
+
+<p align="center">
+  A real-time, voice-first <strong>NBA Morning Briefing &amp; Conversational AI Agent</strong> built on a <strong>$0/month production stack</strong> — combining live same-day ESPN NBA data, embedded <strong>DuckDB</strong> SQL analytics, <strong>Hybrid RAG</strong> (BM25 + dense vectors + RRF), <strong>WebSocket sentence-level audio streaming</strong>, mid-turn <strong>barge-in memory truncation</strong>, deterministic <strong>numeric grounding verification</strong>, and a <strong>37-case × 4-variant evaluation suite</strong>.
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/studio.png" width="49%" alt="Daimiel Light Voice Studio — Audio-reactive Basketball Orb, 4-Chapter Morning Program and Live NBA Scoreboard">
+  <img src="docs/screenshots/inspector.png" width="49%" alt="Daimiel Engineering Inspector — Latency Waterfall, Entity Resolution, DuckDB Tool Calls and Numeric Grounding Verifier">
+</p>
 
 No opaque agent frameworks (pure Python + Pydantic + FastAPI + DuckDB + vanilla Web Audio). Every component is modular, measurable, and covered by **102 automated `pytest` tests** and GitHub Actions CI.
 
@@ -103,8 +116,8 @@ Verified results from [reports/eval_report.md](reports/eval_report.md):
 ### 1. Install
 
 ```bash
-git clone https://github.com/pceba/nba-agent.git
-cd nba-agent
+git clone https://github.com/pceba/Daimiel.git
+cd Daimiel
 
 python -m venv .venv
 # Windows PowerShell:
@@ -166,11 +179,14 @@ python -m evals.run_eval
 ## Repository Structure
 
 ```text
-nba-agent/
+Daimiel/
 ├── pyproject.toml                  # Dependencies, CLI entrypoint, pytest & ruff config
 ├── LICENSE                         # MIT License
 ├── .env.example                    # $0 provider presets (Gemini, Groq, Ollama, OpenAI, Mock)
 ├── .github/workflows/ci.yml        # Automated ruff + 102 pytest + 4-variant evals CI
+├── docs/
+│   ├── brand/                      # Daimiel brand mark
+│   └── screenshots/                # Light Voice Studio & Engineering Inspector captures
 ├── data/
 │   ├── eval_snapshot.duckdb        # Pinned 28-game snapshot for deterministic CI & evals
 │   ├── eval_corpus.jsonl           # 12 pinned recaps, injuries & tactical quotes

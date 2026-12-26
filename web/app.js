@@ -1,5 +1,5 @@
 /**
- * NBA Morning Voice Agent — Light-Mode HappyRobot × Linear × NBA Studio
+ * Daimiel — NBA Morning Voice Agent (Light-Mode HappyRobot × Linear × NBA Studio)
  * Pure vanilla ES module · Zero CDN dependencies · Strict XSS escaping
  */
 
@@ -144,7 +144,7 @@ const I18N = {
     focusEnterTitle: "Modo enfoque (F)",
     focusExitTitle: "Salir de enfoque (Esc)",
     installAppBtn: "Instalar app",
-    installAppSuccess: "NBA Voice Agent instalada correctamente.",
+    installAppSuccess: "Daimiel instalada correctamente.",
     autoRefreshPaused: "Auto · Pausa",
     autoRefreshTitle: "Auto-actualización en vivo cada 60s (pulsa para pausar)",
     autoRefreshPausedTitle: "Auto-actualización pausada (pulsa para reanudar)",
@@ -228,7 +228,7 @@ const I18N = {
     focusEnterTitle: "Focus mode (F)",
     focusExitTitle: "Exit focus mode (Esc)",
     installAppBtn: "Install app",
-    installAppSuccess: "NBA Voice Agent installed successfully.",
+    installAppSuccess: "Daimiel installed successfully.",
     autoRefreshPaused: "Auto · Paused",
     autoRefreshTitle: "Live auto-refresh every 60s (click to pause)",
     autoRefreshPausedTitle: "Auto-refresh paused (click to resume)",
