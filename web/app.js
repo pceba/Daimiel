@@ -139,7 +139,16 @@ const I18N = {
     programLabel: "Programa matutino",
     shortcutTalk: "Hablar",
     shortcutPause: "Pausar",
+    shortcutFocus: "Enfoque",
     shortcutInterrupt: "Interrumpir",
+    focusEnterTitle: "Modo enfoque (F)",
+    focusExitTitle: "Salir de enfoque (Esc)",
+    installAppBtn: "Instalar app",
+    installAppSuccess: "NBA Voice Agent instalada correctamente.",
+    autoRefreshPaused: "Auto · Pausa",
+    autoRefreshTitle: "Auto-actualización en vivo cada 60s (pulsa para pausar)",
+    autoRefreshPausedTitle: "Auto-actualización pausada (pulsa para reanudar)",
+    last5Label: "Últimos 5",
     replayBtn: "Repetir",
     speedTitle: "Velocidad de reproducción",
     tabGames: "Partidos",
@@ -214,7 +223,16 @@ const I18N = {
     programLabel: "Morning program",
     shortcutTalk: "Talk",
     shortcutPause: "Pause",
+    shortcutFocus: "Focus",
     shortcutInterrupt: "Interrupt",
+    focusEnterTitle: "Focus mode (F)",
+    focusExitTitle: "Exit focus mode (Esc)",
+    installAppBtn: "Install app",
+    installAppSuccess: "NBA Voice Agent installed successfully.",
+    autoRefreshPaused: "Auto · Paused",
+    autoRefreshTitle: "Live auto-refresh every 60s (click to pause)",
+    autoRefreshPausedTitle: "Auto-refresh paused (click to resume)",
+    last5Label: "Last 5",
     replayBtn: "Replay",
     speedTitle: "Playback speed",
     tabGames: "Games",
@@ -340,19 +358,35 @@ const state = {
   briefingPaused: false,
   briefingData: null,
   briefingChapters: [],
+  briefingSentenceIndex: null,
   activeChapterId: null,
   loadingChapterId: null,
   playingSingleChapter: false,
+
+  // Focus Mode & PWA Install
+  focusMode: false,
+  deferredInstallPrompt: null,
 
   // Live subtitle state (latest turn only — no scrolling chat feed)
   lastUserText: "",
   lastUserInterim: false,
   currentSentences: [],
-  lastSubtitleSignature: "",
+  renderedSubtitleKey: "",
+  lastScrolledLyricsIdx: null,
+  followupChips: [],
   currentTrace: null,
   currentToolCalls: [],
   currentGrounding: null,
   currentTtfaMs: null,
+
+  // Live Auto-Refresh (60s countdown + Score Flash diff)
+  liveAutoRefreshEnabled: true,
+  liveAutoRefreshCountdown: 60,
+  liveAutoRefreshTimer: null,
+  liveAutoRefreshBusy: false,
+  prevScoresByGameId: {},
+  flashingScoreKeys: new Set(),
+  scoreFlashClearTimer: null,
 
   // SpeechRecognition (browser $0 instant voice input)
   recognition: null,
@@ -409,11 +443,16 @@ const el = {
   syncNbaLabel: document.getElementById("sync-nba-label"),
   openConnectBtn: document.getElementById("open-connect-btn"),
   openConnectLabel: document.getElementById("open-connect-label"),
+  installPwaBtn: document.getElementById("install-pwa-btn"),
+  installPwaLabel: document.getElementById("install-pwa-label"),
   openInspectorBtn: document.getElementById("open-inspector-btn"),
   openInspectorLabel: document.getElementById("open-inspector-label"),
 
   // Voice Stage
   voiceStage: document.getElementById("voice-stage"),
+  focusModeBtn: document.getElementById("focus-mode-btn"),
+  focusIconExpand: document.getElementById("focus-icon-expand"),
+  focusIconCollapse: document.getElementById("focus-icon-collapse"),
   stageGreeting: document.getElementById("stage-greeting"),
   stageGreetingTitle: document.getElementById("stage-greeting-title"),
   stageGreetingSub: document.getElementById("stage-greeting-sub"),
@@ -453,6 +492,7 @@ const el = {
   briefingProgressTrack: document.getElementById("briefing-progress-track"),
   briefingProgressFill: document.getElementById("briefing-progress-fill"),
   briefingTime: document.getElementById("briefing-time"),
+  followupChipsRow: document.getElementById("followup-chips-row"),
   subtitleFooter: document.getElementById("subtitle-footer"),
   verificationPill: document.getElementById("verification-pill"),
   verifDot: document.getElementById("verif-dot"),
@@ -462,6 +502,7 @@ const el = {
   topicPills: document.getElementById("topic-pills"),
   stageShortcutsHint: document.getElementById("stage-shortcuts-hint"),
   shortcutSpaceLabel: document.getElementById("shortcut-space-label"),
+  shortcutFocusLabel: document.getElementById("shortcut-focus-label"),
   shortcutEscLabel: document.getElementById("shortcut-esc-label"),
 
   // Right Sidebar Multi-Tab Hub
@@ -478,6 +519,8 @@ const el = {
   // Tab 1: Partidos + Upcoming
   scoreboardHeading: document.getElementById("scoreboard-heading"),
   gamesCountPill: document.getElementById("games-count-pill"),
+  liveAutorefreshBtn: document.getElementById("live-autorefresh-btn"),
+  liveAutorefreshLabel: document.getElementById("live-autorefresh-label"),
   scoreboardDate: document.getElementById("scoreboard-date"),
   scoreboardHint: document.getElementById("scoreboard-hint"),
   datePillsBar: document.getElementById("date-pills-bar"),
@@ -1085,12 +1128,39 @@ function setOrbState(nextState, customStatusText = "") {
     const isPlayingNow = nextState === "speaking" || nextState === "briefing";
     el.shortcutSpaceLabel.textContent = isPlayingNow ? t("shortcutPause") : t("shortcutTalk");
   }
+  if (el.shortcutFocusLabel) {
+    el.shortcutFocusLabel.textContent = t("shortcutFocus");
+  }
   if (el.shortcutEscLabel) {
     el.shortcutEscLabel.textContent = t("shortcutInterrupt");
   }
 
   syncStageButtons();
   syncActiveGameHighlight();
+}
+
+// ============================================================================
+// Focus Mode (Modo Enfoque Matutino)
+// ============================================================================
+
+function syncFocusModeUi() {
+  const active = Boolean(state.focusMode);
+  document.body.classList.toggle("focus-mode", active);
+  if (el.focusModeBtn) {
+    const label = active ? t("focusExitTitle") : t("focusEnterTitle");
+    el.focusModeBtn.title = label;
+    el.focusModeBtn.setAttribute("aria-label", label);
+    el.focusModeBtn.setAttribute("aria-pressed", String(active));
+  }
+  if (el.focusIconExpand) el.focusIconExpand.classList.toggle("hidden", active);
+  if (el.focusIconCollapse) el.focusIconCollapse.classList.toggle("hidden", !active);
+}
+
+function toggleFocusMode(forceVal = null) {
+  const next = typeof forceVal === "boolean" ? forceVal : !state.focusMode;
+  if (next === state.focusMode) return;
+  state.focusMode = next;
+  syncFocusModeUi();
 }
 
 function syncStageButtons() {
@@ -1137,6 +1207,163 @@ function syncStageButtons() {
   el.endCallLabel.textContent = t("endCallBtn");
 }
 
+function getActiveLyricsIndex() {
+  if (state.isAudioPlaying && state.speakingSentenceIndex !== null) {
+    return state.speakingSentenceIndex;
+  }
+  if (state.briefingPlaying && state.briefingSentenceIndex !== null) {
+    return state.briefingSentenceIndex;
+  }
+  return null;
+}
+
+function syncLyricsClassesAndScroll() {
+  if (!el.subtitleSentences || el.subtitleSentences.classList.contains("hidden")) return;
+  const activeIdx = getActiveLyricsIndex();
+  const nodes = el.subtitleSentences.querySelectorAll(".spoken-sentence");
+  let activeNode = null;
+
+  nodes.forEach((node) => {
+    const idx = Number(node.getAttribute("data-sentence-idx"));
+    node.classList.remove("is-past", "is-active", "is-upcoming");
+    if (activeIdx !== null) {
+      if (idx < activeIdx) {
+        node.classList.add("is-past");
+      } else if (idx === activeIdx) {
+        node.classList.add("is-active");
+        activeNode = node;
+      } else {
+        node.classList.add("is-upcoming");
+      }
+    }
+  });
+
+  if (activeNode && activeIdx !== state.lastScrolledLyricsIdx) {
+    state.lastScrolledLyricsIdx = activeIdx;
+    const container = el.subtitleSentences;
+    if (container.scrollHeight > container.clientHeight + 4) {
+      const targetTop = Math.max(
+        0,
+        activeNode.offsetTop - container.clientHeight / 2 + activeNode.offsetHeight / 2,
+      );
+      container.scrollTo({ top: targetTop, behavior: "smooth" });
+    }
+  } else if (activeIdx === null) {
+    state.lastScrolledLyricsIdx = null;
+  }
+}
+
+function buildFollowupChipsFromTrace(trace) {
+  if (!trace) return [];
+  const es = state.language !== "en";
+  const resolved = trace.resolved_entities || {};
+  const players = Array.isArray(resolved.players) ? resolved.players.filter(Boolean) : [];
+  const teams = Array.isArray(resolved.teams) ? resolved.teams.filter(Boolean) : [];
+  const toolNames = new Set(
+    (Array.isArray(trace.tool_calls) ? trace.tool_calls : [])
+      .map((tc) => String(tc?.tool_name || "").toLowerCase()),
+  );
+
+  const chips = [];
+  const seen = new Set();
+  const pushChip = (label, prompt) => {
+    const key = label.toLowerCase();
+    if (!label || !prompt || seen.has(key) || chips.length >= 3) return;
+    seen.add(key);
+    chips.push({ label, prompt });
+  };
+
+  if (players[0]) {
+    const p = String(players[0]).trim();
+    pushChip(
+      es ? `Últimos 5 de ${p}` : `${p} last 5 games`,
+      es
+        ? `¿Cómo ha jugado ${p} en sus últimos 5 partidos?`
+        : `How has ${p} performed in their last 5 games?`,
+    );
+  }
+
+  if (teams[0]) {
+    const code = normalizeTeamCode(teams[0]) || String(teams[0]).trim().toUpperCase();
+    const full = NBA_TEAMS[code]?.name || String(teams[0]).trim();
+    pushChip(
+      es ? `Four Factors de ${code}` : `${code} Four Factors`,
+      es
+        ? `Dame los Four Factors y perfil avanzado de ${full} (${code}).`
+        : `Give me the Four Factors and advanced profile for ${full} (${code}).`,
+    );
+    pushChip(
+      es ? `Momentos clutch de ${code}` : `${code} clutch moments`,
+      es
+        ? `¿Cómo rindió ${full} (${code}) en momentos clutch y finales apretados?`
+        : `How did ${full} (${code}) perform in clutch moments and close games?`,
+    );
+  }
+
+  if (teams[1] && chips.length < 3) {
+    const c1 = normalizeTeamCode(teams[0]) || String(teams[0]).trim().toUpperCase();
+    const c2 = normalizeTeamCode(teams[1]) || String(teams[1]).trim().toUpperCase();
+    const f1 = NBA_TEAMS[c1]?.name || c1;
+    const f2 = NBA_TEAMS[c2]?.name || c2;
+    pushChip(
+      es ? `Comparar ${c1} vs ${c2}` : `Compare ${c1} vs ${c2}`,
+      es
+        ? `Compara las claves estadísticas entre ${f1} y ${f2}.`
+        : `Compare the key stats between ${f1} and ${f2}.`,
+    );
+  }
+
+  if (chips.length < 2 && !toolNames.has("get_standings")) {
+    pushChip(
+      es ? "Ver clasificación" : "View standings",
+      es
+        ? "¿Cómo está la clasificación actual de la NBA en el Este y el Oeste?"
+        : "What do the current NBA East and West standings look like?",
+    );
+  }
+
+  if (chips.length < 2 && !toolNames.has("get_league_leaders")) {
+    pushChip(
+      es ? "Líderes NBA" : "NBA leaders",
+      es
+        ? "¿Quiénes lideran la NBA en puntos, rebotes y asistencias esta temporada?"
+        : "Who leads the NBA in points, rebounds, and assists this season?",
+    );
+  }
+
+  if (chips.length < 2 && !toolNames.has("get_injury_report")) {
+    pushChip(
+      es ? "Últimas lesiones" : "Latest injuries",
+      es
+        ? "¿Cuáles son las lesiones más importantes de la NBA hoy?"
+        : "What are the most important NBA injury updates today?",
+    );
+  }
+
+  return chips.slice(0, 3);
+}
+
+function renderFollowupChips() {
+  if (!el.followupChipsRow) return;
+  const chips = state.followupChips || [];
+  if (!chips.length) {
+    el.followupChipsRow.classList.add("hidden");
+    el.followupChipsRow.innerHTML = "";
+    return;
+  }
+  el.followupChipsRow.classList.remove("hidden");
+  el.followupChipsRow.innerHTML = chips
+    .map(
+      (chip) => `
+        <button type="button" class="followup-chip" data-prompt="${escapeHtml(chip.prompt)}">
+          <span>${escapeHtml(chip.label)}</span>
+          <span class="followup-chip-arrow" aria-hidden="true">↗</span>
+        </button>
+      `,
+    )
+    .join("");
+}
+
 function renderSubtitles() {
   // User latest phrase
   if (state.lastUserText) {
@@ -1148,37 +1375,42 @@ function renderSubtitles() {
     el.subtitleUserRow.classList.add("hidden");
   }
 
-  // Agent spoken sentences
+  // Agent spoken sentences (Apple Music Lyrics style)
   const nonEmpty = state.currentSentences.filter((s) => s && s.trim());
   if (!nonEmpty.length) {
     el.subtitlePlaceholder.classList.remove("hidden");
     el.subtitleSentences.classList.add("hidden");
     el.subtitlePlaceholder.innerHTML = t("placeholder");
-    state.lastSubtitleSignature = "";
+    state.renderedSubtitleKey = "";
+    state.lastScrolledLyricsIdx = null;
   } else {
     el.subtitlePlaceholder.classList.add("hidden");
     el.subtitleSentences.classList.remove("hidden");
-    const nextSig = `${state.currentSentences.length}:${state.currentSentences[0]?.slice(0, 28) || ""}`;
-    if (nextSig !== state.lastSubtitleSignature) {
-      state.lastSubtitleSignature = nextSig;
-      el.subtitleSentences.classList.remove("is-entering");
-      // Force reflow so subtle fadeSlideUp runs cleanly on fresh spoken output
-      void el.subtitleSentences.offsetWidth;
-      el.subtitleSentences.classList.add("is-entering");
+
+    const nextKey = state.currentSentences.join("\u001f");
+    if (nextKey !== state.renderedSubtitleKey) {
+      const prevFirst = state.renderedSubtitleKey.split("\u001f")[0] || "";
+      const nextFirst = state.currentSentences[0] || "";
+      state.renderedSubtitleKey = nextKey;
+
+      if (prevFirst !== nextFirst) {
+        state.lastScrolledLyricsIdx = null;
+        el.subtitleSentences.classList.remove("is-entering");
+        void el.subtitleSentences.offsetWidth;
+        el.subtitleSentences.classList.add("is-entering");
+      }
+
+      el.subtitleSentences.innerHTML = state.currentSentences
+        .map((sent, idx) => {
+          if (!sent || !sent.trim()) return "";
+          return `<span class="spoken-sentence" data-sentence-idx="${idx}">${escapeHtml(sent)}</span>`;
+        })
+        .join("");
     }
-    el.subtitleSentences.innerHTML = state.currentSentences
-      .map((sent, idx) => {
-        if (!sent) return "";
-        let cls = "spoken-sentence";
-        if (state.isAudioPlaying && state.speakingSentenceIndex === idx) {
-          cls += " active";
-        } else if (state.speakingSentenceIndex !== null && idx < state.speakingSentenceIndex) {
-          cls += " done";
-        }
-        return `<span class="${cls}">${escapeHtml(sent)}</span> `;
-      })
-      .join("");
+    syncLyricsClassesAndScroll();
   }
+
+  renderFollowupChips();
 
   // Grounding & tool verification pill + Replay button
   const hasTools = state.currentToolCalls.length > 0;
@@ -1241,6 +1473,7 @@ function stopAllAudioPlayback() {
   state.speakingSentenceIndex = null;
   state.briefingPlaying = false;
   state.briefingPaused = false;
+  state.briefingSentenceIndex = null;
   state.activeChapterId = null;
   state.playingSingleChapter = false;
   el.briefingProgressWrap.classList.add("hidden");
@@ -1530,6 +1763,7 @@ async function handleBriefingToggle() {
     state.currentGrounding = b.grounding || { passed: true };
     state.currentTtfaMs = data.load_ms ?? null;
     state.currentTrace = null;
+    state.followupChips = [];
 
     // Seed Ambient Team Tint from first chapter if available
     const firstChapter = state.briefingChapters[0];
@@ -1619,6 +1853,7 @@ async function handleChapterClick(chapterId) {
     state.currentGrounding = { passed: true };
     state.currentTtfaMs = null;
     state.currentTrace = null;
+    state.followupChips = [];
 
     if (Array.isArray(chapter.teams) && chapter.teams[0]) {
       setAmbientTeamTint(chapter.teams[0]);
@@ -1657,15 +1892,41 @@ async function handleChapterClick(chapterId) {
   }
 }
 
+function estimateBriefingSentenceIndex(ratio) {
+  const sentences = state.currentSentences || [];
+  if (!sentences.length) return null;
+  const clamped = Math.max(0, Math.min(0.9999, Number(ratio) || 0));
+
+  // Weight each sentence proportionally by character length for realistic TTS sync
+  const weights = sentences.map((s) => Math.max(12, String(s || "").trim().length));
+  const totalWeight = weights.reduce((acc, w) => acc + w, 0);
+  if (totalWeight <= 0) {
+    return Math.min(sentences.length - 1, Math.floor(clamped * sentences.length));
+  }
+
+  const target = clamped * totalWeight;
+  let accum = 0;
+  for (let i = 0; i < sentences.length; i += 1) {
+    accum += weights[i];
+    if (target < accum) return i;
+  }
+  return sentences.length - 1;
+}
+
 function updateActiveChapterFromProgress(ratio) {
+  const estIdx = estimateBriefingSentenceIndex(ratio);
+  if (estIdx !== null && estIdx !== state.briefingSentenceIndex) {
+    state.briefingSentenceIndex = estIdx;
+    syncLyricsClassesAndScroll();
+  }
+
   if (state.playingSingleChapter || !state.briefingChapters.length) return;
-  const totalSentences = Math.max(1, state.currentSentences.length);
-  const estIdx = Math.min(totalSentences - 1, Math.floor(ratio * totalSentences));
+  const idxForChapter = estIdx !== null ? estIdx : 0;
 
   let matched = state.briefingChapters[0];
   for (const ch of state.briefingChapters) {
     const startIdx = Number(ch.start_sentence_index) || 0;
-    if (estIdx >= startIdx) {
+    if (idxForChapter >= startIdx) {
       matched = ch;
     }
   }
@@ -1693,6 +1954,7 @@ function playBriefingBlob(audioB64, audioMime, { chapterId = null, singleChapter
     state.activeBlobUrl = url;
     state.briefingPlaying = true;
     state.briefingPaused = false;
+    state.briefingSentenceIndex = state.currentSentences.length ? 0 : null;
     state.activeChapterId = chapterId;
     state.playingSingleChapter = singleChapter;
     el.briefingProgressWrap.classList.remove("hidden");
@@ -1718,6 +1980,7 @@ function playBriefingBlob(audioB64, audioMime, { chapterId = null, singleChapter
     state.player.onended = () => {
       stopAllAudioPlayback();
       setOrbState("idle");
+      renderSubtitles();
     };
 
     state.player.onerror = () => {
@@ -2138,6 +2401,9 @@ function prepareNewTurn(userText) {
   state.lastUserText = userText;
   state.lastUserInterim = false;
   state.currentSentences = [];
+  state.renderedSubtitleKey = "";
+  state.lastScrolledLyricsIdx = null;
+  state.followupChips = [];
   state.currentToolCalls = [];
   state.currentGrounding = null;
   state.currentTtfaMs = null;
@@ -2328,6 +2594,7 @@ function finalizeTurnResponse(resp) {
           setActiveGameKey(matchedGameKey);
         }
       }
+      state.followupChips = buildFollowupChipsFromTrace(resp.trace);
       inspectTrace(resp.trace);
     }
 
@@ -2495,6 +2762,150 @@ function switchSidebarTab(tabName) {
   }
 }
 
+function getScoreDiffId(game) {
+  return String(game.game_id || getGameKey(game));
+}
+
+function snapshotScores(games) {
+  const map = {};
+  (games || []).forEach((g) => {
+    map[getScoreDiffId(g)] = {
+      away: Number(g.away_score ?? 0),
+      home: Number(g.home_score ?? 0),
+    };
+  });
+  return map;
+}
+
+function hasAnyLiveGame(games = state.slateGames) {
+  return (games || []).some((g) =>
+    String(g.status || "").trim().toUpperCase().startsWith("LIVE"),
+  );
+}
+
+function renderLiveAutoRefreshPill() {
+  if (!el.liveAutorefreshBtn || !el.liveAutorefreshLabel) return;
+  const hasLive = hasAnyLiveGame();
+  el.liveAutorefreshBtn.classList.toggle("hidden", !hasLive);
+  if (!hasLive) return;
+
+  const paused = !state.liveAutoRefreshEnabled;
+  el.liveAutorefreshBtn.classList.toggle("is-paused", paused);
+  el.liveAutorefreshBtn.setAttribute("aria-pressed", String(!paused));
+  el.liveAutorefreshBtn.title = paused ? t("autoRefreshPausedTitle") : t("autoRefreshTitle");
+
+  if (state.liveAutoRefreshBusy) {
+    el.liveAutorefreshLabel.textContent = "Auto · …";
+  } else if (paused) {
+    el.liveAutorefreshLabel.textContent = t("autoRefreshPaused");
+  } else {
+    el.liveAutorefreshLabel.textContent = `Auto · ${state.liveAutoRefreshCountdown}s`;
+  }
+}
+
+function stopLiveAutoRefreshTimer() {
+  if (state.liveAutoRefreshTimer) {
+    clearInterval(state.liveAutoRefreshTimer);
+    state.liveAutoRefreshTimer = null;
+  }
+}
+
+function syncLiveAutoRefreshState() {
+  const hasLive = hasAnyLiveGame();
+  if (!hasLive) {
+    stopLiveAutoRefreshTimer();
+    state.liveAutoRefreshCountdown = 60;
+    renderLiveAutoRefreshPill();
+    return;
+  }
+
+  renderLiveAutoRefreshPill();
+  if (state.liveAutoRefreshEnabled && !state.liveAutoRefreshTimer) {
+    state.liveAutoRefreshTimer = window.setInterval(() => {
+      if (!hasAnyLiveGame() || !state.liveAutoRefreshEnabled) {
+        stopLiveAutoRefreshTimer();
+        renderLiveAutoRefreshPill();
+        return;
+      }
+      if (state.liveAutoRefreshBusy) return;
+      state.liveAutoRefreshCountdown -= 1;
+      if (state.liveAutoRefreshCountdown <= 0) {
+        state.liveAutoRefreshCountdown = 60;
+        silentLiveRefresh();
+      } else {
+        renderLiveAutoRefreshPill();
+      }
+    }, 1000);
+  } else if (!state.liveAutoRefreshEnabled) {
+    stopLiveAutoRefreshTimer();
+  }
+}
+
+function toggleLiveAutoRefresh() {
+  state.liveAutoRefreshEnabled = !state.liveAutoRefreshEnabled;
+  if (state.liveAutoRefreshEnabled && state.liveAutoRefreshCountdown <= 0) {
+    state.liveAutoRefreshCountdown = 60;
+  }
+  syncLiveAutoRefreshState();
+}
+
+async function silentLiveRefresh() {
+  if (state.liveAutoRefreshBusy) return;
+  state.liveAutoRefreshBusy = true;
+  renderLiveAutoRefreshPill();
+
+  try {
+    // 1. Trigger silent live sync on backend (non-blocking if unavailable)
+    await fetch("/api/sync/live", { method: "POST" }).catch(() => {});
+
+    // 2. Re-fetch current slate without wiping cards to skeletons
+    const query = state.selectedSlateDate
+      ? `?date=${encodeURIComponent(state.selectedSlateDate)}`
+      : "";
+    const res = await fetch(`/api/slate${query}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    const nextGames = Array.isArray(data.games) ? data.games : [];
+    const prevMap = state.prevScoresByGameId || {};
+    const changed = new Set();
+
+    nextGames.forEach((g) => {
+      const id = getScoreDiffId(g);
+      const prev = prevMap[id];
+      const nextAway = Number(g.away_score ?? 0);
+      const nextHome = Number(g.home_score ?? 0);
+      if (prev) {
+        if (nextAway > prev.away) changed.add(`${id}:away`);
+        if (nextHome > prev.home) changed.add(`${id}:home`);
+      }
+    });
+
+    state.slateGames = nextGames;
+    state.slateStorylines = Array.isArray(data.storylines) ? data.storylines : state.slateStorylines;
+    state.slateUpcoming = Array.isArray(data.upcoming) ? data.upcoming : state.slateUpcoming;
+    state.prevScoresByGameId = snapshotScores(nextGames);
+    state.flashingScoreKeys = changed;
+
+    renderScoreboard();
+    renderUpcomingGames();
+
+    if (changed.size > 0) {
+      if (state.scoreFlashClearTimer) clearTimeout(state.scoreFlashClearTimer);
+      state.scoreFlashClearTimer = window.setTimeout(() => {
+        state.flashingScoreKeys = new Set();
+        state.scoreFlashClearTimer = null;
+      }, 1550);
+    }
+  } catch {
+    // Silent retry on next 60s tick
+  } finally {
+    state.liveAutoRefreshBusy = false;
+    state.liveAutoRefreshCountdown = 60;
+    syncLiveAutoRefreshState();
+  }
+}
+
 async function loadSlate(targetDate = null) {
   if (el.scoreboardGrid) {
     el.scoreboardGrid.innerHTML = renderGamesSkeleton(4);
@@ -2508,6 +2919,8 @@ async function loadSlate(targetDate = null) {
     state.slateGames = Array.isArray(data.games) ? data.games : [];
     state.slateStorylines = Array.isArray(data.storylines) ? data.storylines : [];
     state.slateUpcoming = Array.isArray(data.upcoming) ? data.upcoming : [];
+    state.flashingScoreKeys = new Set();
+    state.prevScoresByGameId = snapshotScores(state.slateGames);
     if (Array.isArray(data.available_dates) && data.available_dates.length) {
       state.availableDates = data.available_dates;
     }
@@ -2525,6 +2938,7 @@ async function loadSlate(targetDate = null) {
     renderDatePills();
     renderScoreboard();
     renderUpcomingGames();
+    syncLiveAutoRefreshState();
   } catch (err) {
     el.scoreboardGrid.innerHTML = `<div class="scoreboard-empty">${escapeHtml(err.message)}</div>`;
   }
@@ -2561,7 +2975,7 @@ function parseGameStatus(game) {
   return { kind: "final", badge: `${t("finalBadge")}${otSuffix}`, detail: "" };
 }
 
-function renderTeamRow({ code, name, score, logo, rowClass, isScheduled }) {
+function renderTeamRow({ code, name, score, logo, rowClass, isScheduled, scoreFlash = false }) {
   const displayScore = isScheduled ? "—" : String(score);
   const safeLogo = logo ? escapeHtml(logo) : "";
   const safeCode = escapeHtml(code);
@@ -2583,7 +2997,7 @@ function renderTeamRow({ code, name, score, logo, rowClass, isScheduled }) {
           <span class="team-name">${safeName}</span>
         </span>
       </div>
-      <span class="team-score mono">${escapeHtml(displayScore)}</span>
+      <span class="team-score mono ${scoreFlash ? "score-flash" : ""}">${escapeHtml(displayScore)}</span>
     </div>
   `;
 }
@@ -2708,6 +3122,7 @@ function renderScoreboard() {
               logo: g.away_logo,
               rowClass: awayCls,
               isScheduled,
+              scoreFlash: state.flashingScoreKeys.has(`${getScoreDiffId(g)}:away`),
             })}
             ${renderTeamRow({
               code: home,
@@ -2716,6 +3131,7 @@ function renderScoreboard() {
               logo: g.home_logo,
               rowClass: homeCls,
               isScheduled,
+              scoreFlash: state.flashingScoreKeys.has(`${getScoreDiffId(g)}:home`),
             })}
           </div>
 
@@ -2827,6 +3243,45 @@ async function loadStandings(force = false) {
   }
 }
 
+function resolveRecentForm(row) {
+  if (Array.isArray(row.recent_form) && row.recent_form.length) {
+    return row.recent_form
+      .slice(-5)
+      .map((item) => {
+        const up = String(item || "").trim().toUpperCase();
+        return up.startsWith("W") ? "W" : up.startsWith("L") ? "L" : "";
+      });
+  }
+  // Graceful fallback from streak (e.g. "W3" -> [..., "L", "W", "W", "W"])
+  const streak = String(row.streak || "").trim().toUpperCase();
+  const match = /^([WL])(\d+)$/.exec(streak);
+  if (!match) return [];
+  const letter = match[1];
+  const opp = letter === "W" ? "L" : "W";
+  const count = Math.min(5, Math.max(1, parseInt(match[2], 10)));
+  const dots = new Array(5).fill("");
+  for (let i = 5 - count; i < 5; i += 1) {
+    dots[i] = letter;
+  }
+  if (5 - count - 1 >= 0) {
+    dots[5 - count - 1] = opp;
+  }
+  return dots;
+}
+
+function renderFormDotsHtml(row) {
+  const form = resolveRecentForm(row);
+  if (!form.length) return "";
+  const labelSeq = form.map((x) => x || "·").join("-");
+  const dotsHtml = form
+    .map((res) => {
+      const cls = res === "W" ? "win" : res === "L" ? "loss" : "";
+      return `<span class="form-dot ${cls}"></span>`;
+    })
+    .join("");
+  return `<span class="form-dots" title="${escapeHtml(t("last5Label"))}: ${escapeHtml(labelSeq)}" aria-label="${escapeHtml(t("last5Label"))} ${escapeHtml(labelSeq)}">${dotsHtml}</span>`;
+}
+
 function renderStandings() {
   if (!el.standingsList) return;
   const rows = state.standingsData?.[state.standingsConf] || [];
@@ -2903,10 +3358,13 @@ function renderStandings() {
               }
               <span class="standing-monogram ${row.logo ? "" : "visible"}">${escapeHtml(code)}</span>
             </span>
-            <span class="standing-team-text">
-              <span class="standing-code">${escapeHtml(code)}</span>
-              <span class="standing-name">${escapeHtml(shortName)}</span>
-              ${isFav ? '<span class="standing-fav-star" title="Favorito">★</span>' : ""}
+            <span class="standing-team-stack">
+              <span class="standing-team-text">
+                <span class="standing-code">${escapeHtml(code)}</span>
+                <span class="standing-name">${escapeHtml(shortName)}</span>
+                ${isFav ? '<span class="standing-fav-star" title="Favorito">★</span>' : ""}
+              </span>
+              ${renderFormDotsHtml(row)}
             </span>
           </span>
           <span class="standing-wl mono">${wins}-${losses}</span>
@@ -3225,6 +3683,7 @@ function syncLanguageUi() {
   el.syncNbaLabel.textContent = t("syncBtn");
   el.openConnectLabel.textContent = t("connectBtn");
   el.openInspectorLabel.textContent = t("inspectorBtn");
+  if (el.installPwaLabel) el.installPwaLabel.textContent = t("installAppBtn");
   if (el.programLabel) el.programLabel.textContent = t("programLabel");
   if (el.replayAudioLabel) el.replayAudioLabel.textContent = t("replayBtn");
   if (el.playbackSpeedBtn) {
@@ -3256,13 +3715,18 @@ function syncLanguageUi() {
 
   updateGreeting();
   updateActiveModelPill();
+  syncFocusModeUi();
   setOrbState(state.orbState);
   syncToneUi();
   renderChapterPills();
+  if (state.currentTrace) {
+    state.followupChips = buildFollowupChipsFromTrace(state.currentTrace);
+  }
   renderSubtitles();
   renderTopicPills();
   renderDatePills();
   renderScoreboard();
+  renderLiveAutoRefreshPill();
   renderUpcomingGames();
   if (state.standingsData) renderStandings();
   if (state.leadersCache[state.leadersCategory]) renderLeaders();
@@ -3986,6 +4450,64 @@ function bindEvents() {
   el.voiceOrb.addEventListener("click", handleCallButtonClick);
   el.endCallBtn.addEventListener("click", stopCallMode);
 
+  // Focus Mode Toggle
+  if (el.focusModeBtn) {
+    el.focusModeBtn.addEventListener("click", () => toggleFocusMode());
+  }
+
+  // Live Auto-Refresh Pill (pause / resume 60s countdown)
+  if (el.liveAutorefreshBtn) {
+    el.liveAutorefreshBtn.addEventListener("click", toggleLiveAutoRefresh);
+  }
+
+  // Dynamic Follow-Up Entity Chips -> trigger follow-up voice turn immediately
+  if (el.followupChipsRow) {
+    el.followupChipsRow.addEventListener("click", (e) => {
+      const chip = e.target.closest(".followup-chip");
+      if (!chip) return;
+      const prompt = chip.getAttribute("data-prompt");
+      if (prompt) {
+        unlockAudioPlayback();
+        sendSpokenTextTurn(prompt);
+      }
+    });
+  }
+
+  // Installable PWA Button
+  if (el.installPwaBtn) {
+    el.installPwaBtn.addEventListener("click", async () => {
+      const deferred = state.deferredInstallPrompt;
+      if (!deferred) return;
+      try {
+        deferred.prompt();
+        const choice = await deferred.userChoice;
+        if (choice && choice.outcome === "accepted") {
+          el.installPwaBtn.classList.add("hidden");
+        }
+      } catch {
+        // ignore prompt cancellation
+      } finally {
+        state.deferredInstallPrompt = null;
+      }
+    });
+  }
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    state.deferredInstallPrompt = e;
+    if (el.installPwaBtn) {
+      el.installPwaBtn.classList.remove("hidden");
+    }
+  });
+
+  window.addEventListener("appinstalled", () => {
+    state.deferredInstallPrompt = null;
+    if (el.installPwaBtn) {
+      el.installPwaBtn.classList.add("hidden");
+    }
+    showToast(t("installAppSuccess"), "success");
+  });
+
   // Interactive 4-Chapter Morning Program + Tone Switcher + Playback Speed
   if (el.toneSegmented) {
     el.toneSegmented.addEventListener("click", (e) => {
@@ -4318,16 +4840,24 @@ function bindEvents() {
     }
   });
 
-  // Keyboard shortcuts: Space (toggle voice call / pause playback) & Escape (barge-in / close overlays)
+  // Keyboard shortcuts: Space (toggle voice call / pause playback), F (Focus Mode) & Escape (exit overlays / Focus Mode / barge-in)
   window.addEventListener("keydown", (e) => {
     const modalOpen = !el.connectModal.classList.contains("hidden");
     const drawerOpen = el.inspectorDrawer.classList.contains("open");
+    const target = e.target;
+    const isInputFocused = Boolean(
+      target &&
+      typeof target.closest === "function" &&
+      target.closest("input, textarea, select, [contenteditable='true']"),
+    );
 
     if (e.key === "Escape") {
       if (modalOpen) {
         closeConnectModal();
       } else if (drawerOpen) {
         closeInspectorDrawer();
+      } else if (state.focusMode) {
+        toggleFocusMode(false);
       } else if (state.isAudioPlaying || state.briefingPlaying || state.isStreamingTurn) {
         triggerBargeIn({ notifyServer: true, resumeListening: false });
       } else if (state.callActive || state.isRecognizing || state.isRecordingAudio) {
@@ -4336,14 +4866,16 @@ function bindEvents() {
       return;
     }
 
+    if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (modalOpen || drawerOpen || isInputFocused) return;
+      e.preventDefault();
+      toggleFocusMode();
+      return;
+    }
+
     if (e.code === "Space" || e.key === " ") {
       if (modalOpen || drawerOpen || e.ctrlKey || e.metaKey || e.altKey) return;
-      const target = e.target;
-      if (
-        target &&
-        typeof target.closest === "function" &&
-        target.closest("input, textarea, select, [contenteditable='true']")
-      ) {
+      if (isInputFocused) {
         return;
       }
 
@@ -4390,6 +4922,9 @@ function bindEvents() {
 // ============================================================================
 
 async function init() {
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
   loadSavedPlaybackRate();
   bindEvents();
   syncLanguageUi();

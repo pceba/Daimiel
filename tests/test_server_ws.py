@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import mimetypes
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -12,9 +13,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from nba_voice_agent.config import Settings
+import nba_voice_agent.server as server_module
+from nba_voice_agent.config import PROJECT_ROOT, Settings
 from nba_voice_agent.ingest.snapshot_builder import FLAGSHIP_DATE
 from nba_voice_agent.server import create_app
+from nba_voice_agent.warehouse import pad_recent_form
 
 
 @pytest.fixture()
@@ -132,6 +135,12 @@ def test_standings_leaders_voices_profile_and_chapters(client: TestClient) -> No
     assert len(sdata["west"]) >= 5
     assert sdata["east"][0]["logo"].startswith("https://a.espncdn.com/")
     assert sdata["east"][0]["playoff_zone"] in ("PLAYOFFS", "PLAY_IN", "LOTTERY")
+    for conf_key in ("east", "west"):
+        for team_row in sdata[conf_key]:
+            form = team_row["recent_form"]
+            assert isinstance(form, list)
+            assert len(form) == 5
+            assert all(item in ("W", "L") for item in form)
 
     ld_resp = client.get("/api/leaders?category=puntos&top_k=5")
     assert ld_resp.status_code == 200
@@ -325,6 +334,63 @@ def test_sync_snapshot_endpoint(client: TestClient) -> None:
     )
     assert chat.status_code == 200
     assert chat.json()["trace"]["grounding"]["passed"] is True
+
+
+def test_sync_live_endpoint_and_recent_form_padding(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, Any] = {}
+
+    def fake_sync_nba_data(
+        *,
+        db_path: Path,
+        corpus_path: Path,
+        dates: list[str] | None = None,
+        **_kwargs: Any,
+    ) -> dict[str, int]:
+        captured["db_path"] = db_path
+        captured["corpus_path"] = corpus_path
+        captured["dates"] = dates
+        return {"games": 3, "player_box_scores": 60}
+
+    monkeypatch.setattr(server_module, "sync_nba_data", fake_sync_nba_data)
+
+    resp = client.post("/api/sync/live")
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["status"] == "ok"
+    assert len(payload["date"]) == 10
+    assert captured["dates"] == [payload["date"]]
+    assert payload["counts"] == {"games": 3, "player_box_scores": 60}
+
+    # Verify pad_recent_form preserves actual games and respects streak / last_10
+    assert pad_recent_form(["W", "L", "W", "W", "L"], streak="L1", last_10="6-4") == [
+        "W",
+        "L",
+        "W",
+        "W",
+        "L",
+    ]
+    padded = pad_recent_form(["W"], streak="W3", last_10="7-3")
+    assert len(padded) == 5
+    assert padded[-3:] == ["W", "W", "W"]
+    assert padded[-4] == "L"
+
+
+def test_pwa_manifest_mime_and_assets(client: TestClient) -> None:
+    guessed_mime, _ = mimetypes.guess_type("manifest.webmanifest")
+    assert guessed_mime == "application/manifest+json"
+
+    web_dir = PROJECT_ROOT / "web"
+    if (web_dir / "manifest.webmanifest").is_file():
+        m_resp = client.get("/manifest.webmanifest")
+        assert m_resp.status_code == 200
+        assert "application/manifest+json" in m_resp.headers.get("content-type", "")
+
+    if (web_dir / "sw.js").is_file():
+        sw_resp = client.get("/sw.js")
+        assert sw_resp.status_code == 200
 
 
 def test_evals_latest_missing_and_present(test_settings: Settings, tmp_path: Path) -> None:

@@ -6,9 +6,11 @@ import asyncio
 import base64
 import json
 import logging
+import mimetypes
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -41,7 +43,13 @@ from nba_voice_agent.retrieval import HybridRetriever
 from nba_voice_agent.schemas import TurnResponse, UserProfile
 from nba_voice_agent.telemetry import TelemetryStore, summarize_latencies
 from nba_voice_agent.tools import NBAToolbox
-from nba_voice_agent.warehouse import NBAWarehouse, normalize_leader_category
+from nba_voice_agent.warehouse import (
+    NBAWarehouse,
+    normalize_leader_category,
+    pad_recent_form,
+)
+
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 logger = logging.getLogger(__name__)
 
@@ -413,12 +421,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @fastapi_app.get("/api/standings")
     async def get_standings() -> dict[str, Any]:
         wh: NBAWarehouse = fastapi_app.state.warehouse
+        recent_by_team = wh.get_all_teams_recent_form(limit=5)
         east = [
-            {**t.model_dump(), "logo": _team_logo_url(t.team)}
+            {
+                **t.model_dump(),
+                "logo": _team_logo_url(t.team),
+                "recent_form": pad_recent_form(
+                    recent_by_team.get(t.team.upper(), []),
+                    streak=t.streak,
+                    last_10=t.last_10,
+                    limit=5,
+                ),
+            }
             for t in wh.get_standings(conference="East")
         ]
         west = [
-            {**t.model_dump(), "logo": _team_logo_url(t.team)}
+            {
+                **t.model_dump(),
+                "logo": _team_logo_url(t.team),
+                "recent_form": pad_recent_form(
+                    recent_by_team.get(t.team.upper(), []),
+                    streak=t.streak,
+                    last_10=t.last_10,
+                    limit=5,
+                ),
+            }
             for t in wh.get_standings(conference="West")
         ]
         return {"east": east, "west": west}
@@ -649,6 +676,38 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "status": "ok",
                 "counts": counts,
                 "latest_date": latest_date,
+            }
+
+    @fastapi_app.post("/api/sync/live")
+    async def post_sync_live() -> dict[str, Any]:
+        st: Settings = fastapi_app.state.settings
+        lock: asyncio.Lock = fastapi_app.state.sync_lock
+        today_iso = datetime.now(UTC).strftime("%Y-%m-%d")
+
+        async with lock:
+            # Close read-only handle before DuckDB write (critical on Windows)
+            with suppress(Exception):
+                fastapi_app.state.warehouse.close()
+
+            try:
+                counts = await asyncio.to_thread(
+                    sync_nba_data,
+                    db_path=st.db_path,
+                    corpus_path=st.corpus_path,
+                    dates=[today_iso],
+                )
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"NBA live sync ({today_iso}) failed: {exc}",
+                ) from exc
+            finally:
+                _reload_data_services(fastapi_app)
+
+            return {
+                "status": "ok",
+                "date": today_iso,
+                "counts": counts,
             }
 
     @fastapi_app.get("/api/traces")

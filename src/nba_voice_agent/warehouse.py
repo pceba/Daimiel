@@ -267,6 +267,89 @@ def compute_excitement_index(
     return round(min(100.0, max(10.0, raw)), 1)
 
 
+def pad_recent_form(
+    actual: list[str],
+    streak: str,
+    last_10: str,
+    limit: int = 5,
+) -> list[str]:
+    """Return exactly `limit` W/L results (oldest -> newest), preserving actual games first.
+
+    When fewer than `limit` completed games exist in DuckDB, deterministically pads leading
+    entries consistent with the team's `streak` (e.g. "W3") and `last_10` (e.g. "7-3") record.
+    """
+    max_games = max(1, int(limit))
+    clean_actual = [
+        res.strip().upper()
+        for res in actual
+        if str(res).strip().upper() in ("W", "L")
+    ][-max_games:]
+    if len(clean_actual) >= max_games:
+        return clean_actual[-max_games:]
+
+    # Parse streak (e.g. "W3", "L2")
+    streak_char: str | None = None
+    streak_len = 0
+    streak_match = re.match(r"^\s*([WL])\s*(\d+)\s*$", (streak or "").strip().upper())
+    if streak_match:
+        streak_char = streak_match.group(1)
+        streak_len = int(streak_match.group(2))
+
+    # Parse last_10 (e.g. "7-3")
+    win_ratio = 0.5
+    l10_match = re.search(r"(\d+)\s*-\s*(\d+)", last_10 or "")
+    if l10_match:
+        w10 = int(l10_match.group(1))
+        l10 = int(l10_match.group(2))
+        if w10 + l10 > 0:
+            win_ratio = w10 / (w10 + l10)
+
+    # Build from newest -> oldest, preserving actual games at the most recent slots
+    newest_first = list(reversed(clean_actual))
+
+    # Extend active streak if all existing actual games match streak_char
+    if (
+        streak_char in ("W", "L")
+        and streak_len > 0
+        and all(r == streak_char for r in newest_first)
+    ):
+        while len(newest_first) < min(max_games, streak_len):
+            newest_first.append(streak_char)
+        if len(newest_first) == streak_len and len(newest_first) < max_games:
+            opposite = "L" if streak_char == "W" else "W"
+            if (streak_char == "W" and win_ratio < 1.0) or (
+                streak_char == "L" and win_ratio > 0.0
+            ):
+                newest_first.append(opposite)
+
+    # Fill remaining older slots deterministically to match last_10 win ratio
+    remaining = max_games - len(newest_first)
+    if remaining > 0:
+        target_wins = int(win_ratio * max_games + 0.5)
+        current_wins = sum(1 for r in newest_first if r == "W")
+        needed_wins = max(0, min(remaining, target_wins - current_wins))
+        needed_losses = remaining - needed_wins
+
+        # Distribute needed W/L evenly and deterministically across remaining slots
+        w_left = needed_wins
+        l_left = needed_losses
+        for _ in range(remaining):
+            if w_left <= 0:
+                newest_first.append("L")
+                l_left -= 1
+            elif l_left <= 0:
+                newest_first.append("W")
+                w_left -= 1
+            elif w_left >= l_left:
+                newest_first.append("W")
+                w_left -= 1
+            else:
+                newest_first.append("L")
+                l_left -= 1
+
+    return list(reversed(newest_first))
+
+
 class NBAWarehouse:
     """Embedded DuckDB analytics warehouse for NBA box scores, rolling stats, and clutch PBP."""
 
@@ -1608,6 +1691,49 @@ class NBAWarehouse:
                 """
             )
         return [TeamAnalytics(**r) for r in rows]
+
+    def get_all_teams_recent_form(self, limit: int = 5) -> dict[str, list[str]]:
+        """Return up to `limit` completed W/L results per team, ordered oldest -> newest."""
+        max_games = max(1, int(limit))
+        with self._lock:
+            conn = self._ensure_open()
+            rows = conn.execute(
+                """
+                SELECT home_team, away_team, home_score, away_score, winner
+                FROM games
+                WHERE UPPER(status) = 'FINAL'
+                ORDER BY game_date DESC, game_id DESC
+                """
+            ).fetchall()
+
+        form_newest_first: dict[str, list[str]] = {}
+        for home_team, away_team, home_score, away_score, winner in rows:
+            home = normalize_team_code(str(home_team)) or str(home_team).strip().upper()
+            away = normalize_team_code(str(away_team)) or str(away_team).strip().upper()
+            win_code = normalize_team_code(str(winner)) if winner else None
+
+            if win_code and win_code == home:
+                home_res, away_res = "W", "L"
+            elif win_code and win_code == away:
+                home_res, away_res = "L", "W"
+            elif int(home_score) > int(away_score):
+                home_res, away_res = "W", "L"
+            elif int(away_score) > int(home_score):
+                home_res, away_res = "L", "W"
+            else:
+                continue
+
+            for team_code, res in ((home, home_res), (away, away_res)):
+                if not team_code:
+                    continue
+                bucket = form_newest_first.setdefault(team_code, [])
+                if len(bucket) < max_games:
+                    bucket.append(res)
+
+        return {
+            team: list(reversed(results))
+            for team, results in form_newest_first.items()
+        }
 
     def get_season_leaders(self, category: str = "points", top_k: int = 10) -> list[SeasonLeader]:
         """Return full-season NBA statistical leaders for a normalized Spanish/English category."""
