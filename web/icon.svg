@@ -1,39 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Daimiel — NBA Morning Voice Agent">
   <defs>
-    <clipPath id="ballClip">
-      <circle cx="256" cy="256" r="192" />
+    <clipPath id="capsuleClip">
+      <rect x="176" y="76" width="160" height="266" rx="80" ry="80" />
     </clipPath>
   </defs>
 
-  <!-- Deep obsidian squircle -->
-  <rect x="0" y="0" width="512" height="512" rx="116" ry="116" fill="#11151E" />
+  <!-- Midnight obsidian squircle -->
+  <rect x="0" y="0" width="512" height="512" rx="116" ry="116" fill="#0F172A" />
 
-  <!-- Burnt terracotta basketball -->
-  <circle cx="256" cy="256" r="192" fill="#E85D2A" />
+  <!-- Basketball studio microphone capsule -->
+  <rect x="176" y="76" width="160" height="266" rx="80" ry="80" fill="#EA580C" />
 
-  <!-- Classic basketball seams in obsidian ink -->
-  <g clip-path="url(#ballClip)" fill="none" stroke="#11151E" stroke-width="18" stroke-linecap="round">
-    <line x1="60" y1="256" x2="452" y2="256" />
-    <line x1="256" y1="60" x2="256" y2="452" />
-    <circle cx="28" cy="256" r="154" />
-    <circle cx="484" cy="256" r="154" />
+  <!-- Basketball seams clipped to mic capsule -->
+  <g clip-path="url(#capsuleClip)" fill="none" stroke="#0F172A" stroke-width="13" stroke-linecap="round">
+    <line x1="256" y1="70" x2="256" y2="348" />
+    <line x1="170" y1="209" x2="342" y2="209" />
+    <path d="M180 112 C230 158 230 260 180 306" />
+    <path d="M332 112 C282 158 282 260 332 306" />
   </g>
 
-  <!-- Soundwave knockout halo in obsidian ink -->
-  <g fill="#11151E">
-    <rect x="160" y="210" width="44" height="92" rx="22" />
-    <rect x="196" y="176" width="44" height="160" rx="22" />
-    <rect x="234" y="140" width="44" height="232" rx="22" />
-    <rect x="272" y="176" width="44" height="160" rx="22" />
-    <rect x="308" y="210" width="44" height="92" rx="22" />
-  </g>
-
-  <!-- 5-bar warm ivory broadcast soundwave pulse -->
-  <g fill="#F8F7F4">
-    <rect x="172" y="222" width="20" height="68" rx="10" />
-    <rect x="208" y="188" width="20" height="136" rx="10" />
-    <rect x="246" y="152" width="20" height="208" rx="10" />
-    <rect x="284" y="188" width="20" height="136" rx="10" />
-    <rect x="320" y="222" width="20" height="68" rx="10" />
-  </g>
+  <!-- Warm cream broadcast U-mount yoke & stand -->
+  <path
+    d="M148 202 V254 C148 315 196 362 256 362 C316 362 364 315 364 254 V202"
+    fill="none"
+    stroke="#FEF3C7"
+    stroke-width="24"
+    stroke-linecap="round"
+  />
+  <rect x="242" y="360" width="28" height="46" fill="#FEF3C7" />
+  <path
+    d="M196 436 H316 C316 416 300 404 282 404 H230 C212 404 196 416 196 436 Z"
+    fill="#FEF3C7"
+  />
 </svg>
