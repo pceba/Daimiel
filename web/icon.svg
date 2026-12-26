@@ -1,49 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="NBA Morning Voice Agent">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Daimiel — NBA Morning Voice Agent">
   <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#EA580C" />
-      <stop offset="100%" stop-color="#C2410C" />
-    </linearGradient>
-
-    <radialGradient id="topHighlight" cx="28%" cy="18%" r="65%">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22" />
-      <stop offset="55%" stop-color="#FB923C" stop-opacity="0.06" />
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
-    </radialGradient>
-
-    <radialGradient id="bottomShade" cx="80%" cy="88%" r="60%">
-      <stop offset="0%" stop-color="#1C1917" stop-opacity="0.18" />
-      <stop offset="100%" stop-color="#1C1917" stop-opacity="0" />
-    </radialGradient>
-
     <clipPath id="ballClip">
-      <circle cx="256" cy="256" r="146" />
+      <circle cx="256" cy="256" r="192" />
     </clipPath>
-
-    <filter id="seamShadow" x="-12%" y="-12%" width="124%" height="124%">
-      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#1C1917" flood-opacity="0.22" />
-    </filter>
   </defs>
 
-  <!-- Rounded-square tile -->
-  <rect x="0" y="0" width="512" height="512" rx="112" ry="112" fill="url(#bgGrad)" />
-  <rect x="0" y="0" width="512" height="512" rx="112" ry="112" fill="url(#topHighlight)" />
-  <rect x="0" y="0" width="512" height="512" rx="112" ry="112" fill="url(#bottomShade)" />
+  <!-- Deep obsidian squircle -->
+  <rect x="0" y="0" width="512" height="512" rx="116" ry="116" fill="#11151E" />
 
-  <!-- Subtle crisp inner rim highlight -->
-  <rect x="2" y="2" width="508" height="508" rx="110" ry="110" fill="none" stroke="#FFFFFF" stroke-opacity="0.20" stroke-width="2" />
+  <!-- Burnt terracotta basketball -->
+  <circle cx="256" cy="256" r="192" fill="#E85D2A" />
 
-  <!-- Subtle warm-charcoal fill inside basketball for tactile depth -->
-  <circle cx="256" cy="256" r="146" fill="#1C1917" fill-opacity="0.11" />
+  <!-- Classic basketball seams in obsidian ink -->
+  <g clip-path="url(#ballClip)" fill="none" stroke="#11151E" stroke-width="18" stroke-linecap="round">
+    <line x1="60" y1="256" x2="452" y2="256" />
+    <line x1="256" y1="60" x2="256" y2="452" />
+    <circle cx="28" cy="256" r="154" />
+    <circle cx="484" cy="256" r="154" />
+  </g>
 
-  <!-- Minimalist basketball seams (single opacity group prevents overlap brightening) -->
-  <g filter="url(#seamShadow)" opacity="0.95">
-    <g clip-path="url(#ballClip)" fill="none" stroke="#FFF7ED" stroke-width="18" stroke-linecap="round">
-      <line x1="110" y1="256" x2="402" y2="256" />
-      <line x1="256" y1="110" x2="256" y2="402" />
-      <circle cx="82" cy="256" r="116" />
-      <circle cx="430" cy="256" r="116" />
-    </g>
-    <circle cx="256" cy="256" r="146" fill="none" stroke="#FFF7ED" stroke-width="18" />
+  <!-- Soundwave knockout halo in obsidian ink -->
+  <g fill="#11151E">
+    <rect x="160" y="210" width="44" height="92" rx="22" />
+    <rect x="196" y="176" width="44" height="160" rx="22" />
+    <rect x="234" y="140" width="44" height="232" rx="22" />
+    <rect x="272" y="176" width="44" height="160" rx="22" />
+    <rect x="308" y="210" width="44" height="92" rx="22" />
+  </g>
+
+  <!-- 5-bar warm ivory broadcast soundwave pulse -->
+  <g fill="#F8F7F4">
+    <rect x="172" y="222" width="20" height="68" rx="10" />
+    <rect x="208" y="188" width="20" height="136" rx="10" />
+    <rect x="246" y="152" width="20" height="208" rx="10" />
+    <rect x="284" y="188" width="20" height="136" rx="10" />
+    <rect x="320" y="222" width="20" height="68" rx="10" />
   </g>
 </svg>

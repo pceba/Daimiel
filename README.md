@@ -18,7 +18,7 @@
   <img src="docs/screenshots/inspector.png" width="49%" alt="Daimiel Engineering Inspector — Latency Waterfall, Entity Resolution, DuckDB Tool Calls and Numeric Grounding Verifier">
 </p>
 
-No opaque agent frameworks (pure Python + Pydantic + FastAPI + DuckDB + vanilla Web Audio). Every component is modular, measurable, and covered by **102 automated `pytest` tests** and GitHub Actions CI.
+No opaque agent frameworks (pure Python + Pydantic + FastAPI + DuckDB + vanilla Web Audio). Every component is modular, measurable, and covered by **104 automated `pytest` tests** and GitHub Actions CI.
 
 ---
 
@@ -156,7 +156,7 @@ nba-agent chat --lang es
 # Print copy-paste Windows Task Scheduler (schtasks) / cron commands for 07:00 AM pre-bake
 nba-agent schedule-hint
 
-# Run automated test suite (102 tests), linter, and evals
+# Run automated test suite (104 tests), linter, and evals
 pytest -v
 ruff check src evals tests
 python -m evals.run_eval
@@ -183,7 +183,7 @@ Daimiel/
 ├── pyproject.toml                  # Dependencies, CLI entrypoint, pytest & ruff config
 ├── LICENSE                         # MIT License
 ├── .env.example                    # $0 provider presets (Gemini, Groq, Ollama, OpenAI, Mock)
-├── .github/workflows/ci.yml        # Automated ruff + 102 pytest + 4-variant evals CI
+├── .github/workflows/ci.yml        # Automated ruff + 104 pytest + 4-variant evals CI
 ├── docs/
 │   ├── brand/                      # Daimiel brand mark
 │   └── screenshots/                # Light Voice Studio & Engineering Inspector captures
@@ -215,7 +215,7 @@ Daimiel/
 ├── web/                            # Zero-build Light HappyRobot-inspired Voice Studio UI
 ├── evals/                          # Deterministic metrics & 4-variant ablation runner
 ├── reports/                        # Generated eval_summary.json & eval_report.md
-└── tests/                          # 102 unit, WebSocket, server & eval tests
+└── tests/                          # 104 unit, WebSocket, server & eval tests
 ```
 
 ---
