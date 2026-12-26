@@ -110,7 +110,12 @@ const LEADER_CATEGORY_NAMES = {
 
 const I18N = {
   es: {
+    greetingMorning: "Buenos días",
+    greetingAfternoon: "Buenas tardes",
+    greetingEvening: "Buenas noches",
+    slateSubtitlePrefix: "Jornada NBA",
     ready: "Listo",
+    paused: "Pausado",
     listening: "Escuchando…",
     thinking: "Consultando datos NBA…",
     speaking: "Hablando…",
@@ -132,11 +137,19 @@ const I18N = {
     placeholder:
       "Pulsa <strong>Escuchar resumen de hoy</strong> o inicia una conversación por voz sobre la última jornada NBA.",
     programLabel: "Programa matutino",
+    shortcutTalk: "Hablar",
+    shortcutPause: "Pausar",
+    shortcutInterrupt: "Interrumpir",
+    replayBtn: "Repetir",
+    speedTitle: "Velocidad de reproducción",
     tabGames: "Partidos",
     tabStandings: "Clasificación",
     tabLeaders: "Líderes",
     scoreboardHeading: "Partidos",
     scoreboardHint: "Pulsa cualquier partido para escucharlo",
+    filterAll: "Todos",
+    filterFavs: "★ Favoritos",
+    noFavGames: "Ninguno de tus equipos favoritos jugó en esta fecha.",
     upcomingHeading: "Próximos partidos",
     standingsHint: "Pulsa un equipo para análisis avanzado por voz",
     leadersHint: "Pulsa un jugador para escuchar su temporada y forma",
@@ -172,7 +185,12 @@ const I18N = {
     modelsFetchErr: (msg) => `Error al cargar: ${msg}`,
   },
   en: {
+    greetingMorning: "Good morning",
+    greetingAfternoon: "Good afternoon",
+    greetingEvening: "Good evening",
+    slateSubtitlePrefix: "NBA Slate",
     ready: "Ready",
+    paused: "Paused",
     listening: "Listening…",
     thinking: "Checking NBA data…",
     speaking: "Speaking…",
@@ -194,11 +212,19 @@ const I18N = {
     placeholder:
       "Click <strong>Listen to today's briefing</strong> or start a live voice call about last night's NBA slate.",
     programLabel: "Morning program",
+    shortcutTalk: "Talk",
+    shortcutPause: "Pause",
+    shortcutInterrupt: "Interrupt",
+    replayBtn: "Replay",
+    speedTitle: "Playback speed",
     tabGames: "Games",
     tabStandings: "Standings",
     tabLeaders: "Leaders",
     scoreboardHeading: "Games",
     scoreboardHint: "Click any game to hear a spoken breakdown",
+    filterAll: "All",
+    filterFavs: "★ Favorites",
+    noFavGames: "None of your favorite teams played on this date.",
     upcomingHeading: "Upcoming games",
     standingsHint: "Click any team for spoken advanced analytics",
     leadersHint: "Click any player to hear their season & recent form",
@@ -234,6 +260,9 @@ const I18N = {
     modelsFetchErr: (msg) => `Fetch failed: ${msg}`,
   },
 };
+
+const PLAYBACK_RATES = [1, 1.15, 1.25];
+const PLAYBACK_RATE_STORAGE_KEY = "nba_voice_playback_rate";
 
 const MONTHS_SHORT = {
   es: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
@@ -285,8 +314,9 @@ const state = {
   audioUnlocked: false,
   player: new Audio(),
   activeBlobUrl: null,
+  playbackRate: 1,
 
-  // Web Audio API AnalyserNode for real-time audio-reactive Basketball Orb
+  // Web Audio API AnalyserNode for real-time audio-reactive Basketball Orb + 18-bar EQ
   audioCtx: null,
   analyser: null,
   mediaSource: null,
@@ -294,15 +324,20 @@ const state = {
   audioVisRaf: null,
   audioVisSmooth: 0,
   audioSilentFrames: 0,
+  eqSmoothBins: new Float32Array(18),
 
-  // Streamed sentence TTS queue
+  // Streamed sentence TTS queue & Replay cache
   audioQueue: [],
   isAudioPlaying: false,
+  speechPaused: false,
   spokenSentencesCompleted: 0,
   speakingSentenceIndex: null,
+  currentTurnAudioChunks: [],
+  lastAudioReplay: null,
 
   // Briefing & Chapter playback
   briefingPlaying: false,
+  briefingPaused: false,
   briefingData: null,
   briefingChapters: [],
   activeChapterId: null,
@@ -313,6 +348,7 @@ const state = {
   lastUserText: "",
   lastUserInterim: false,
   currentSentences: [],
+  lastSubtitleSignature: "",
   currentTrace: null,
   currentToolCalls: [],
   currentGrounding: null,
@@ -330,6 +366,8 @@ const state = {
 
   // Right Sidebar Multi-Tab Hub (games | standings | leaders)
   activeSidebarTab: "games",
+  gamesFilter: "all",
+  activeGameKey: null,
   slateGames: [],
   slateStorylines: [],
   slateUpcoming: [],
@@ -362,6 +400,7 @@ const el = {
   slateDateText: document.getElementById("slate-date-text"),
   modelPillBtn: document.getElementById("model-pill-btn"),
   activeModelText: document.getElementById("active-model-text"),
+  activeVoiceText: document.getElementById("active-voice-text"),
   langEsBtn: document.getElementById("lang-es-btn"),
   langEnBtn: document.getElementById("lang-en-btn"),
   syncNbaBtn: document.getElementById("sync-nba-btn"),
@@ -375,6 +414,9 @@ const el = {
 
   // Voice Stage
   voiceStage: document.getElementById("voice-stage"),
+  stageGreeting: document.getElementById("stage-greeting"),
+  stageGreetingTitle: document.getElementById("stage-greeting-title"),
+  stageGreetingSub: document.getElementById("stage-greeting-sub"),
   voiceStatusPill: document.getElementById("voice-status-pill"),
   voiceStatusText: document.getElementById("voice-status-text"),
   teamTintPill: document.getElementById("team-tint-pill"),
@@ -383,6 +425,8 @@ const el = {
   callModeBadge: document.getElementById("call-mode-badge"),
   callModeLabel: document.getElementById("call-mode-label"),
   voiceOrb: document.getElementById("voice-orb"),
+  orbGroundShadow: document.getElementById("orb-ground-shadow"),
+  voiceEqBars: document.getElementById("voice-eq-bars"),
   briefingBtn: document.getElementById("briefing-btn"),
   briefingBtnIcon: document.getElementById("briefing-btn-icon"),
   briefingBtnLabel: document.getElementById("briefing-btn-label"),
@@ -395,6 +439,8 @@ const el = {
   // Interactive 4-Chapter Morning Program
   programLabel: document.getElementById("program-label"),
   toneSegmented: document.getElementById("tone-segmented"),
+  playbackSpeedBtn: document.getElementById("playback-speed-btn"),
+  playbackSpeedLabel: document.getElementById("playback-speed-label"),
   chapterPills: document.getElementById("chapter-pills"),
 
   // Live Subtitles
@@ -411,7 +457,12 @@ const el = {
   verificationPill: document.getElementById("verification-pill"),
   verifDot: document.getElementById("verif-dot"),
   verifText: document.getElementById("verif-text"),
+  replayAudioBtn: document.getElementById("replay-audio-btn"),
+  replayAudioLabel: document.getElementById("replay-audio-label"),
   topicPills: document.getElementById("topic-pills"),
+  stageShortcutsHint: document.getElementById("stage-shortcuts-hint"),
+  shortcutSpaceLabel: document.getElementById("shortcut-space-label"),
+  shortcutEscLabel: document.getElementById("shortcut-esc-label"),
 
   // Right Sidebar Multi-Tab Hub
   sidebarTabs: Array.from(document.querySelectorAll(".sidebar-tab")),
@@ -430,6 +481,9 @@ const el = {
   scoreboardDate: document.getElementById("scoreboard-date"),
   scoreboardHint: document.getElementById("scoreboard-hint"),
   datePillsBar: document.getElementById("date-pills-bar"),
+  favFilterToggle: document.getElementById("fav-filter-toggle"),
+  filterAllBtn: document.getElementById("filter-all-btn"),
+  filterFavBtn: document.getElementById("filter-fav-btn"),
   scoreboardGrid: document.getElementById("scoreboard-grid"),
   upcomingSection: document.getElementById("upcoming-games-section"),
   upcomingHeading: document.getElementById("upcoming-heading"),
@@ -746,6 +800,8 @@ function applyOrbAudioVars(level) {
   const r2 = 1 + clamped * 0.17;
   const r3 = 1 + clamped * 0.21;
   const glow = 0.24 + clamped * 0.34;
+  const shadowScale = 1 - clamped * 0.16;
+  const shadowOpacity = 0.86 - clamped * 0.24;
 
   el.voiceOrb.style.setProperty("--audio-level", clamped.toFixed(3));
   el.voiceOrb.style.setProperty("--orb-scale", orbScale.toFixed(4));
@@ -753,17 +809,79 @@ function applyOrbAudioVars(level) {
   el.voiceOrb.style.setProperty("--ring-scale-2", r2.toFixed(4));
   el.voiceOrb.style.setProperty("--ring-scale-3", r3.toFixed(4));
   el.voiceOrb.style.setProperty("--orb-glow", glow.toFixed(3));
+
+  if (el.orbGroundShadow) {
+    el.orbGroundShadow.style.setProperty("--shadow-scale", shadowScale.toFixed(4));
+    el.orbGroundShadow.style.setProperty("--shadow-opacity", shadowOpacity.toFixed(3));
+  }
+}
+
+function getEqBarElements() {
+  if (!el.voiceEqBars) return [];
+  return Array.from(el.voiceEqBars.querySelectorAll(".eq-bar"));
+}
+
+function updateEqualizerBars(freqData, hasAnalyserSignal, now) {
+  const bars = getEqBarElements();
+  const barCount = bars.length;
+  if (!barCount) return;
+
+  const sec = now * 0.001;
+  const center = (barCount - 1) / 2;
+
+  for (let i = 0; i < barCount; i += 1) {
+    // Natural studio bell-curve envelope (richer near center, tapering smoothly at edges)
+    const distNorm = Math.abs(i - center) / Math.max(1, center);
+    const envelope = 0.42 + 0.58 * Math.cos(distNorm * Math.PI * 0.48);
+
+    let target = 0;
+    if (hasAnalyserSignal && freqData && freqData.length > 2) {
+      // Map symmetric voice formant bins (1..26) smoothly across the 18 bars
+      const binIdx = Math.min(
+        freqData.length - 1,
+        1 + Math.round(distNorm * 18) + (i % 3),
+      );
+      const neighborIdx = Math.min(freqData.length - 1, binIdx + 1);
+      const raw = (freqData[binIdx] * 0.65 + freqData[neighborIdx] * 0.35) / 255;
+      target = Math.min(1, raw * 1.45 * envelope);
+    } else {
+      // Organic ambient wave fallback when AnalyserNode is restricted or silent mock audio
+      const wave =
+        0.38 +
+        0.3 * Math.sin(sec * 6.4 + i * 0.58) +
+        0.2 * Math.cos(sec * 11.2 - i * 0.42) +
+        0.12 * Math.sin(sec * 16.5 + i * 0.9);
+      target = Math.max(0.08, Math.min(0.95, wave * envelope));
+    }
+
+    const prev = state.eqSmoothBins[i] || 0;
+    const smooth = prev * 0.58 + target * 0.42;
+    state.eqSmoothBins[i] = smooth;
+
+    const heightPx = 4 + smooth * 20;
+    bars[i].style.height = `${heightPx.toFixed(1)}px`;
+    bars[i].style.opacity = `${(0.55 + smooth * 0.45).toFixed(2)}`;
+  }
 }
 
 function resetOrbAudioVars() {
   state.audioVisSmooth = 0;
   state.audioSilentFrames = 0;
+  state.eqSmoothBins.fill(0);
   el.voiceOrb.style.removeProperty("--audio-level");
   el.voiceOrb.style.removeProperty("--orb-scale");
   el.voiceOrb.style.removeProperty("--ring-scale-1");
   el.voiceOrb.style.removeProperty("--ring-scale-2");
   el.voiceOrb.style.removeProperty("--ring-scale-3");
   el.voiceOrb.style.removeProperty("--orb-glow");
+  if (el.orbGroundShadow) {
+    el.orbGroundShadow.style.removeProperty("--shadow-scale");
+    el.orbGroundShadow.style.removeProperty("--shadow-opacity");
+  }
+  getEqBarElements().forEach((bar) => {
+    bar.style.removeProperty("height");
+    bar.style.removeProperty("opacity");
+  });
 }
 
 function startAudioVisualizer() {
@@ -805,7 +923,8 @@ function startAudioVisualizer() {
     }
 
     // Smooth harmonic fallback if AnalyserNode is restricted or receives silent mock WAV
-    if (!hasAnalyserSignal && (!state.analyser || state.audioSilentFrames > 14)) {
+    const useFallback = !hasAnalyserSignal && (!state.analyser || state.audioSilentFrames > 14);
+    if (useFallback) {
       const sec = now * 0.001;
       const harmonic =
         0.34 +
@@ -817,6 +936,7 @@ function startAudioVisualizer() {
 
     state.audioVisSmooth = state.audioVisSmooth * 0.68 + rawLevel * 0.32;
     applyOrbAudioVars(state.audioVisSmooth);
+    updateEqualizerBars(state.freqData, hasAnalyserSignal, now);
     state.audioVisRaf = window.requestAnimationFrame(tick);
   };
 
@@ -865,12 +985,85 @@ function revokeActiveBlobUrl() {
 }
 
 // ============================================================================
+// Contextual Greeting & Playback Speed Controls
+// ============================================================================
+
+function updateGreeting() {
+  if (!el.stageGreetingTitle || !el.stageGreetingSub) return;
+  const hour = new Date().getHours();
+  const titleKey =
+    hour < 12 ? "greetingMorning" : hour < 20 ? "greetingAfternoon" : "greetingEvening";
+  el.stageGreetingTitle.textContent = t(titleKey);
+
+  const isoDate =
+    state.selectedSlateDate ||
+    state.latestDate ||
+    new Date().toISOString().slice(0, 10);
+  const formattedDate = formatDatePillLabel(isoDate);
+  el.stageGreetingSub.textContent = `${t("slateSubtitlePrefix")} · ${formattedDate}`;
+}
+
+function loadSavedPlaybackRate() {
+  try {
+    const raw = window.localStorage.getItem(PLAYBACK_RATE_STORAGE_KEY);
+    const parsed = Number(raw);
+    if (PLAYBACK_RATES.includes(parsed)) {
+      state.playbackRate = parsed;
+    }
+  } catch {
+    // ignore storage restrictions
+  }
+  applyPlaybackRate(state.playbackRate, { persist: false });
+}
+
+function formatPlaybackRateLabel(rate) {
+  return `${rate === 1 ? "1" : String(rate)}×`;
+}
+
+function applyPlaybackRate(rate, { persist = true } = {}) {
+  const valid = PLAYBACK_RATES.includes(rate) ? rate : 1;
+  state.playbackRate = valid;
+  try {
+    state.player.playbackRate = valid;
+    state.player.defaultPlaybackRate = valid;
+  } catch {
+    // ignore
+  }
+  if (el.playbackSpeedLabel) {
+    el.playbackSpeedLabel.textContent = formatPlaybackRateLabel(valid);
+  }
+  if (el.playbackSpeedBtn) {
+    el.playbackSpeedBtn.classList.toggle("is-boosted", valid > 1);
+    el.playbackSpeedBtn.title = `${t("speedTitle")}: ${formatPlaybackRateLabel(valid)}`;
+  }
+  if (persist) {
+    try {
+      window.localStorage.setItem(PLAYBACK_RATE_STORAGE_KEY, String(valid));
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function cyclePlaybackRate() {
+  const idx = PLAYBACK_RATES.indexOf(state.playbackRate);
+  const next = PLAYBACK_RATES[(idx + 1) % PLAYBACK_RATES.length];
+  applyPlaybackRate(next, { persist: true });
+}
+
+// ============================================================================
 // Voice Stage UI & State Machine
 // ============================================================================
 
 function setOrbState(nextState, customStatusText = "") {
   state.orbState = nextState;
   el.voiceOrb.dataset.state = nextState;
+  if (el.voiceOrb.parentElement) {
+    el.voiceOrb.parentElement.dataset.state = nextState;
+  }
+  if (el.voiceEqBars) {
+    el.voiceEqBars.dataset.state = nextState;
+  }
   el.voiceStatusPill.dataset.state = nextState;
 
   const defaultMap = {
@@ -888,7 +1081,16 @@ function setOrbState(nextState, customStatusText = "") {
     stopAudioVisualizer();
   }
 
+  if (el.shortcutSpaceLabel) {
+    const isPlayingNow = nextState === "speaking" || nextState === "briefing";
+    el.shortcutSpaceLabel.textContent = isPlayingNow ? t("shortcutPause") : t("shortcutTalk");
+  }
+  if (el.shortcutEscLabel) {
+    el.shortcutEscLabel.textContent = t("shortcutInterrupt");
+  }
+
   syncStageButtons();
+  syncActiveGameHighlight();
 }
 
 function syncStageButtons() {
@@ -952,9 +1154,18 @@ function renderSubtitles() {
     el.subtitlePlaceholder.classList.remove("hidden");
     el.subtitleSentences.classList.add("hidden");
     el.subtitlePlaceholder.innerHTML = t("placeholder");
+    state.lastSubtitleSignature = "";
   } else {
     el.subtitlePlaceholder.classList.add("hidden");
     el.subtitleSentences.classList.remove("hidden");
+    const nextSig = `${state.currentSentences.length}:${state.currentSentences[0]?.slice(0, 28) || ""}`;
+    if (nextSig !== state.lastSubtitleSignature) {
+      state.lastSubtitleSignature = nextSig;
+      el.subtitleSentences.classList.remove("is-entering");
+      // Force reflow so subtle fadeSlideUp runs cleanly on fresh spoken output
+      void el.subtitleSentences.offsetWidth;
+      el.subtitleSentences.classList.add("is-entering");
+    }
     el.subtitleSentences.innerHTML = state.currentSentences
       .map((sent, idx) => {
         if (!sent) return "";
@@ -969,11 +1180,19 @@ function renderSubtitles() {
       .join("");
   }
 
-  // Grounding & tool verification pill
+  // Grounding & tool verification pill + Replay button
   const hasTools = state.currentToolCalls.length > 0;
   const hasGrounding = Boolean(state.currentGrounding);
-  if (hasTools || hasGrounding) {
+  const hasReplay = Boolean(state.lastAudioReplay);
+
+  if (hasTools || hasGrounding || hasReplay) {
     el.subtitleFooter.classList.remove("hidden");
+  } else {
+    el.subtitleFooter.classList.add("hidden");
+  }
+
+  if (hasTools || hasGrounding) {
+    el.verificationPill.classList.remove("hidden");
     const passed = state.currentGrounding ? state.currentGrounding.passed !== false : true;
     el.verifDot.classList.toggle("warn", !passed);
 
@@ -989,12 +1208,19 @@ function renderSubtitles() {
     }
     el.verifText.textContent = label;
   } else {
-    el.subtitleFooter.classList.add("hidden");
+    el.verificationPill.classList.add("hidden");
+  }
+
+  if (el.replayAudioBtn) {
+    el.replayAudioBtn.classList.toggle("hidden", !hasReplay);
+    if (el.replayAudioLabel) {
+      el.replayAudioLabel.textContent = t("replayBtn");
+    }
   }
 }
 
 // ============================================================================
-// Seamless Audio Playback Queue + Barge-In
+// Seamless Audio Playback Queue + Barge-In + Replay
 // ============================================================================
 
 function stopAllAudioPlayback() {
@@ -1011,8 +1237,10 @@ function stopAllAudioPlayback() {
   revokeActiveBlobUrl();
   state.audioQueue = [];
   state.isAudioPlaying = false;
+  state.speechPaused = false;
   state.speakingSentenceIndex = null;
   state.briefingPlaying = false;
+  state.briefingPaused = false;
   state.activeChapterId = null;
   state.playingSingleChapter = false;
   el.briefingProgressWrap.classList.add("hidden");
@@ -1021,18 +1249,54 @@ function stopAllAudioPlayback() {
   renderChapterPills();
 }
 
-function enqueueSentenceAudio({ index, audio_b64, audio_mime }) {
+function enqueueSentenceAudio({ index, audio_b64, audio_mime, isReplay = false }) {
   if (!audio_b64) return;
   if (state.briefingPlaying) {
     stopAllAudioPlayback();
   }
-  state.audioQueue.push({
+  const chunk = {
     index: typeof index === "number" ? index : state.audioQueue.length,
     audio_b64,
     audio_mime: audio_mime || "audio/mpeg",
-  });
+  };
+  if (!isReplay) {
+    state.currentTurnAudioChunks.push(chunk);
+    state.lastAudioReplay = {
+      kind: "sentences",
+      chunks: [...state.currentTurnAudioChunks],
+    };
+    renderSubtitles();
+  }
+  state.audioQueue.push(chunk);
   if (!state.isAudioPlaying) {
     playNextQueuedSentence();
+  }
+}
+
+function handleReplayLastAudio() {
+  if (!state.lastAudioReplay) return;
+  unlockAudioPlayback();
+  if (state.callActive) {
+    stopCallMode();
+  } else {
+    stopAllAudioPlayback();
+    state.isStreamingTurn = false;
+  }
+
+  const replay = state.lastAudioReplay;
+  if (replay.kind === "briefing" && replay.audio_b64) {
+    playBriefingBlob(replay.audio_b64, replay.audio_mime || "audio/mpeg", {
+      chapterId: replay.chapterId || null,
+      singleChapter: Boolean(replay.singleChapter),
+    });
+    return;
+  }
+
+  if (replay.kind === "sentences" && Array.isArray(replay.chunks) && replay.chunks.length) {
+    state.spokenSentencesCompleted = 0;
+    replay.chunks.forEach((chunk) => {
+      enqueueSentenceAudio({ ...chunk, isReplay: true });
+    });
   }
 }
 
@@ -1083,6 +1347,7 @@ function playNextQueuedSentence() {
       playNextQueuedSentence();
     };
     state.player.src = url;
+    state.player.playbackRate = state.playbackRate;
     const playPromise = state.player.play();
     if (playPromise && typeof playPromise.catch === "function") {
       playPromise.catch((err) => {
@@ -1235,6 +1500,7 @@ async function handleBriefingToggle() {
   } else if (state.isAudioPlaying || state.isStreamingTurn) {
     triggerBargeIn({ notifyServer: true, resumeListening: false });
   }
+  if (state.activeGameKey) setActiveGameKey(null);
 
   setOrbState("thinking", state.language === "es" ? "Preparando resumen de hoy…" : "Preparing today's briefing…");
 
@@ -1315,6 +1581,7 @@ async function handleChapterClick(chapterId) {
     stopAllAudioPlayback();
     state.isStreamingTurn = false;
   }
+  if (state.activeGameKey) setActiveGameKey(null);
 
   state.loadingChapterId = chapterId;
   renderChapterPills();
@@ -1414,15 +1681,24 @@ function updateActiveChapterFromProgress(ratio) {
 
 function playBriefingBlob(audioB64, audioMime, { chapterId = null, singleChapter = false } = {}) {
   stopAllAudioPlayback();
+  state.lastAudioReplay = {
+    kind: "briefing",
+    audio_b64: audioB64,
+    audio_mime: audioMime || "audio/mpeg",
+    chapterId,
+    singleChapter,
+  };
   try {
     const url = base64ToBlobUrl(audioB64, audioMime);
     state.activeBlobUrl = url;
     state.briefingPlaying = true;
+    state.briefingPaused = false;
     state.activeChapterId = chapterId;
     state.playingSingleChapter = singleChapter;
     el.briefingProgressWrap.classList.remove("hidden");
     setOrbState("briefing");
     renderChapterPills();
+    renderSubtitles();
 
     state.player.onloadedmetadata = () => {
       el.briefingTime.textContent = `0:00 / ${fmtTimeSec(state.player.duration)}`;
@@ -1456,6 +1732,7 @@ function playBriefingBlob(audioB64, audioMime, { chapterId = null, singleChapter
     };
 
     state.player.src = url;
+    state.player.playbackRate = state.playbackRate;
     const p = state.player.play();
     if (p && typeof p.catch === "function") {
       p.catch((err) => {
@@ -1856,6 +2133,7 @@ function wsSend(payload) {
 function prepareNewTurn(userText) {
   stopAllAudioPlayback();
   state.spokenSentencesCompleted = 0;
+  state.currentTurnAudioChunks = [];
   state.isStreamingTurn = true;
   state.lastUserText = userText;
   state.lastUserInterim = false;
@@ -2041,10 +2319,14 @@ function finalizeTurnResponse(resp) {
       if (resp.trace.latency?.ttfa_ms !== undefined) {
         state.currentTtfaMs = resp.trace.latency.ttfa_ms;
       }
-      // Update Ambient Team Tint whenever a turn resolves a team
+      // Update Ambient Team Tint & Active Game Card Highlight whenever a turn resolves a team
       const resolvedTeams = resp.trace.resolved_entities?.teams;
-      if (Array.isArray(resolvedTeams) && resolvedTeams[0]) {
+      if (Array.isArray(resolvedTeams) && resolvedTeams.length) {
         setAmbientTeamTint(resolvedTeams[0]);
+        const matchedGameKey = matchGameKeyFromTeams(resolvedTeams);
+        if (matchedGameKey) {
+          setActiveGameKey(matchedGameKey);
+        }
       }
       inspectTrace(resp.trace);
     }
@@ -2075,6 +2357,119 @@ function finalizeTurnResponse(resp) {
 }
 
 // ============================================================================
+// Shimmer Skeleton Loaders (Zero Layout Shift)
+// ============================================================================
+
+function renderGamesSkeleton(count = 4) {
+  const widths = [
+    ["skel-w-60", "skel-w-52"],
+    ["skel-w-56", "skel-w-64"],
+    ["skel-w-52", "skel-w-58"],
+    ["skel-w-64", "skel-w-56"],
+  ];
+  return Array.from({ length: count }, (_, idx) => {
+    const [w1, w2] = widths[idx % widths.length];
+    return `
+      <div class="skeleton-game-card" aria-hidden="true">
+        <div class="skel-row-between">
+          <span class="skel-pill skel-w-44"></span>
+          <span class="skel-pill skel-w-36"></span>
+        </div>
+        <div class="skel-team-row">
+          <span class="skel-circle"></span>
+          <span class="skel-line ${w1}"></span>
+          <span class="skel-score"></span>
+        </div>
+        <div class="skel-team-row">
+          <span class="skel-circle"></span>
+          <span class="skel-line ${w2}"></span>
+          <span class="skel-score"></span>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderStandingsSkeleton(count = 8) {
+  const widths = ["skel-w-64", "skel-w-56", "skel-w-60", "skel-w-52", "skel-w-58"];
+  return Array.from({ length: count }, (_, idx) => `
+    <div class="skeleton-standing-row" aria-hidden="true">
+      <span class="skel-line skel-w-16"></span>
+      <span class="skel-team-mini">
+        <span class="skel-circle-sm"></span>
+        <span class="skel-line ${widths[idx % widths.length]}"></span>
+      </span>
+      <span class="skel-line skel-w-32"></span>
+      <span class="skel-line skel-w-24"></span>
+    </div>
+  `).join("");
+}
+
+function renderLeadersSkeleton(count = 7) {
+  const widths = ["skel-w-64", "skel-w-56", "skel-w-60", "skel-w-52", "skel-w-58"];
+  return Array.from({ length: count }, (_, idx) => `
+    <div class="skeleton-leader-row" aria-hidden="true">
+      <span class="skel-line skel-w-16"></span>
+      <span class="skel-circle-lg"></span>
+      <span class="skel-stack">
+        <span class="skel-line ${widths[idx % widths.length]}"></span>
+        <span class="skel-line skel-w-32"></span>
+      </span>
+      <span class="skel-score"></span>
+    </div>
+  `).join("");
+}
+
+function getGameKey(game) {
+  const away = String(game.away_team || "").toUpperCase();
+  const home = String(game.home_team || "").toUpperCase();
+  return `${away}@${home}`;
+}
+
+function matchGameKeyFromTeams(rawTeams) {
+  const codes = (Array.isArray(rawTeams) ? rawTeams : [])
+    .map((x) => normalizeTeamCode(x))
+    .filter(Boolean);
+  if (!codes.length || !state.slateGames.length) return null;
+
+  const codeSet = new Set(codes);
+  // First try exact 2-team matchup match
+  if (codeSet.size >= 2) {
+    const exact = state.slateGames.find((g) => {
+      const a = normalizeTeamCode(g.away_team);
+      const h = normalizeTeamCode(g.home_team);
+      return a && h && codeSet.has(a) && codeSet.has(h);
+    });
+    if (exact) return getGameKey(exact);
+  }
+  // Fall back to first game containing the primary mentioned team
+  const primary = codes[0];
+  const single = state.slateGames.find((g) => {
+    const a = normalizeTeamCode(g.away_team);
+    const h = normalizeTeamCode(g.home_team);
+    return a === primary || h === primary;
+  });
+  return single ? getGameKey(single) : null;
+}
+
+function setActiveGameKey(gameKey) {
+  state.activeGameKey = gameKey || null;
+  renderScoreboard();
+}
+
+function syncActiveGameHighlight() {
+  if (!el.scoreboardGrid) return;
+  const speakingNow =
+    state.isAudioPlaying || state.isStreamingTurn || state.orbState === "speaking";
+  el.scoreboardGrid.querySelectorAll(".game-card").forEach((card) => {
+    const key = card.getAttribute("data-game-key");
+    const isPlaying = Boolean(state.activeGameKey && key === state.activeGameKey);
+    card.classList.toggle("is-playing", isPlaying);
+    card.classList.toggle("is-speaking", isPlaying && speakingNow);
+  });
+}
+
+// ============================================================================
 // Right Sidebar Multi-Tab Hub: Partidos | Clasificación | Líderes
 // ============================================================================
 
@@ -2101,6 +2496,9 @@ function switchSidebarTab(tabName) {
 }
 
 async function loadSlate(targetDate = null) {
+  if (el.scoreboardGrid) {
+    el.scoreboardGrid.innerHTML = renderGamesSkeleton(4);
+  }
   try {
     const query = targetDate ? `?date=${encodeURIComponent(targetDate)}` : "";
     const res = await fetch(`/api/slate${query}`);
@@ -2121,6 +2519,7 @@ async function loadSlate(targetDate = null) {
         el.slateDateText.textContent = data.date;
       }
       el.scoreboardDate.textContent = data.date;
+      updateGreeting();
     }
 
     renderDatePills();
@@ -2190,10 +2589,28 @@ function renderTeamRow({ code, name, score, logo, rowClass, isScheduled }) {
 }
 
 function renderScoreboard() {
-  el.gamesCountPill.textContent = String(state.slateGames.length);
+  const favSet = new Set(state.favoriteTeams.map((f) => String(f).toUpperCase()));
+  const allGames = state.slateGames || [];
+  const filteredGames =
+    state.gamesFilter === "favorites"
+      ? allGames.filter((g) => {
+          const away = String(g.away_team || "").toUpperCase();
+          const home = String(g.home_team || "").toUpperCase();
+          return favSet.has(away) || favSet.has(home);
+        })
+      : allGames;
 
-  if (!state.slateGames.length) {
-    el.scoreboardGrid.innerHTML = `<div class="scoreboard-empty">${escapeHtml(t("noGames"))}</div>`;
+  el.gamesCountPill.textContent =
+    state.gamesFilter === "favorites" && allGames.length
+      ? `${filteredGames.length}/${allGames.length}`
+      : String(filteredGames.length);
+
+  if (!filteredGames.length) {
+    const emptyMsg =
+      state.gamesFilter === "favorites" && allGames.length > 0
+        ? t("noFavGames")
+        : t("noGames");
+    el.scoreboardGrid.innerHTML = `<div class="scoreboard-empty">${escapeHtml(emptyMsg)}</div>`;
     return;
   }
 
@@ -2202,12 +2619,14 @@ function renderScoreboard() {
     if (s.game_id) storylineByGameId.set(s.game_id, s);
   });
 
-  const favSet = new Set(state.favoriteTeams.map((f) => String(f).toUpperCase()));
+  const speakingNow =
+    state.isAudioPlaying || state.isStreamingTurn || state.orbState === "speaking";
 
-  el.scoreboardGrid.innerHTML = state.slateGames
+  el.scoreboardGrid.innerHTML = filteredGames
     .map((g) => {
       const away = String(g.away_team || "").toUpperCase();
       const home = String(g.home_team || "").toUpperCase();
+      const gameKey = getGameKey(g);
       const awayScore = Number(g.away_score ?? 0);
       const homeScore = Number(g.home_score ?? 0);
       const statusInfo = parseGameStatus(g);
@@ -2221,8 +2640,21 @@ function renderScoreboard() {
       const homeCls = isScheduled ? "scheduled" : homeWon ? "winner" : isFinal && awayWon ? "loser" : "";
 
       const isFav = favSet.has(away) || favSet.has(home);
+      const isPlaying = Boolean(state.activeGameKey && state.activeGameKey === gameKey);
+
+      // Broadcast 3px left accent bar: winning team color for final games, home team color for live/upcoming
+      const accentTeamCode = normalizeTeamCode(
+        isFinal && awayWon ? away : isFinal && homeWon ? home : home || away,
+      );
+      const accentColor = (accentTeamCode && NBA_TEAMS[accentTeamCode]?.color) || "#ea580c";
+      const accentRgb = hexToRgbTriplet(accentColor);
 
       const badges = [];
+      if (isPlaying) {
+        badges.push(
+          '<span class="mini-audio-eq" aria-hidden="true"><span></span><span></span><span></span></span>',
+        );
+      }
       if (isFav) badges.push('<span class="micro-badge badge-fav" title="Equipo favorito">★</span>');
       if (g.is_close_game && !isScheduled) {
         badges.push('<span class="micro-badge badge-clutch">Clutch</span>');
@@ -2248,7 +2680,9 @@ function renderScoreboard() {
       return `
         <button
           type="button"
-          class="game-card ${isFav ? "is-fav" : ""} ${isLive ? "is-live" : ""}"
+          class="game-card ${isFav ? "is-fav" : ""} ${isLive ? "is-live" : ""} ${isPlaying ? "is-playing" : ""} ${isPlaying && speakingNow ? "is-speaking" : ""}"
+          style="--card-accent:${escapeHtml(accentColor)};--card-accent-rgb:${escapeHtml(accentRgb)}"
+          data-game-key="${escapeHtml(gameKey)}"
           data-away="${escapeHtml(g.away_team_name || away)}"
           data-home="${escapeHtml(g.home_team_name || home)}"
           data-away-code="${escapeHtml(away)}"
@@ -2372,7 +2806,7 @@ async function loadStandings(force = false) {
 
   state.standingsLoading = true;
   if (el.standingsList) {
-    el.standingsList.innerHTML = `<div class="scoreboard-empty">${escapeHtml(t("loadingStandings"))}</div>`;
+    el.standingsList.innerHTML = renderStandingsSkeleton(9);
   }
 
   try {
@@ -2501,7 +2935,7 @@ async function loadLeaders(category = state.leadersCategory, force = false) {
 
   state.leadersLoading = true;
   if (el.leadersList) {
-    el.leadersList.innerHTML = `<div class="scoreboard-empty">${escapeHtml(t("loadingLeaders"))}</div>`;
+    el.leadersList.innerHTML = renderLeadersSkeleton(7);
   }
 
   try {
@@ -2747,10 +3181,40 @@ function selectActiveVoiceOption() {
   }
 }
 
+function getShortVoiceLabel() {
+  const tts = String(state.providers.tts || "edge").toLowerCase();
+  const rawVoice = String(state.providers.tts_voice || "").trim();
+
+  if (tts === "mock") return "Mock";
+  if (tts === "local") return "Local";
+
+  const matched = state.availableVoices.find(
+    (v) => v.provider === tts && v.id === rawVoice,
+  );
+  if (matched && matched.label) {
+    return matched.label
+      .replace(/^Gemini\s*·\s*/i, "")
+      .replace(/\s+Multilingual$/i, "")
+      .replace(/\s+ES$/i, "")
+      .trim();
+  }
+
+  if (rawVoice) {
+    const neuralMatch = /^[a-z]{2}-[A-Z]{2}-([A-Za-z]+?)(?:Multilingual)?Neural$/i.exec(rawVoice);
+    if (neuralMatch) return neuralMatch[1];
+    return rawVoice;
+  }
+
+  return tts === "gemini" ? "Charon" : tts;
+}
+
 function updateActiveModelPill() {
   const llm = state.providers.llm || "mock";
   const model = state.providers.model || "";
-  el.activeModelText.textContent = llm === "mock" ? "mock" : `${llm} · ${model}`;
+  el.activeModelText.textContent = llm === "mock" ? "mock" : model || llm;
+  if (el.activeVoiceText) {
+    el.activeVoiceText.textContent = getShortVoiceLabel();
+  }
 }
 
 function syncLanguageUi() {
@@ -2762,6 +3226,10 @@ function syncLanguageUi() {
   el.openConnectLabel.textContent = t("connectBtn");
   el.openInspectorLabel.textContent = t("inspectorBtn");
   if (el.programLabel) el.programLabel.textContent = t("programLabel");
+  if (el.replayAudioLabel) el.replayAudioLabel.textContent = t("replayBtn");
+  if (el.playbackSpeedBtn) {
+    el.playbackSpeedBtn.title = `${t("speedTitle")}: ${formatPlaybackRateLabel(state.playbackRate)}`;
+  }
 
   // Sidebar tabs & headers
   if (el.tabBtnGames) el.tabBtnGames.textContent = t("tabGames");
@@ -2769,6 +3237,8 @@ function syncLanguageUi() {
   if (el.tabBtnLeaders) el.tabBtnLeaders.textContent = t("tabLeaders");
   el.scoreboardHeading.textContent = t("scoreboardHeading");
   el.scoreboardHint.textContent = t("scoreboardHint");
+  if (el.filterAllBtn) el.filterAllBtn.textContent = t("filterAll");
+  if (el.filterFavBtn) el.filterFavBtn.textContent = t("filterFavs");
   if (el.upcomingHeading) el.upcomingHeading.textContent = t("upcomingHeading");
   if (el.confEastBtn) el.confEastBtn.textContent = t("confEast");
   if (el.confWestBtn) el.confWestBtn.textContent = t("confWest");
@@ -2784,6 +3254,8 @@ function syncLanguageUi() {
   el.fetchModelsLabel.textContent = t("fetchModelsBtn");
   el.fetchOllamaLabel.textContent = t("detectOllamaBtn");
 
+  updateGreeting();
+  updateActiveModelPill();
   setOrbState(state.orbState);
   syncToneUi();
   renderChapterPills();
@@ -3514,7 +3986,7 @@ function bindEvents() {
   el.voiceOrb.addEventListener("click", handleCallButtonClick);
   el.endCallBtn.addEventListener("click", stopCallMode);
 
-  // Interactive 4-Chapter Morning Program + Tone Switcher
+  // Interactive 4-Chapter Morning Program + Tone Switcher + Playback Speed
   if (el.toneSegmented) {
     el.toneSegmented.addEventListener("click", (e) => {
       const btn = e.target.closest(".tone-pill");
@@ -3524,12 +3996,34 @@ function bindEvents() {
     });
   }
 
+  if (el.playbackSpeedBtn) {
+    el.playbackSpeedBtn.addEventListener("click", cyclePlaybackRate);
+  }
+
+  if (el.replayAudioBtn) {
+    el.replayAudioBtn.addEventListener("click", handleReplayLastAudio);
+  }
+
   if (el.chapterPills) {
     el.chapterPills.addEventListener("click", (e) => {
       const btn = e.target.closest(".chapter-pill");
       if (!btn) return;
       const cid = btn.getAttribute("data-chapter");
       if (cid) handleChapterClick(cid);
+    });
+  }
+
+  // Games Favorites Micro-Filter (Todos | ★ Favoritos)
+  if (el.favFilterToggle) {
+    el.favFilterToggle.addEventListener("click", (e) => {
+      const btn = e.target.closest(".fav-filter-btn");
+      if (!btn) return;
+      const nextFilter = btn.getAttribute("data-filter");
+      if (nextFilter !== "all" && nextFilter !== "favorites") return;
+      state.gamesFilter = nextFilter;
+      if (el.filterAllBtn) el.filterAllBtn.classList.toggle("active", nextFilter === "all");
+      if (el.filterFavBtn) el.filterFavBtn.classList.toggle("active", nextFilter === "favorites");
+      renderScoreboard();
     });
   }
 
@@ -3593,10 +4087,11 @@ function bindEvents() {
     true,
   );
 
-  // Right Sidebar Game Card -> set Ambient Team Tint & ask voice agent aloud about that exact game
+  // Right Sidebar Game Card -> highlight card, set Ambient Team Tint & ask voice agent aloud
   el.scoreboardGrid.addEventListener("click", (e) => {
     const card = e.target.closest(".game-card");
     if (!card) return;
+    const gameKey = card.getAttribute("data-game-key") || "";
     const away = card.getAttribute("data-away") || "";
     const home = card.getAttribute("data-home") || "";
     const awayCode = card.getAttribute("data-away-code") || "";
@@ -3605,6 +4100,8 @@ function bindEvents() {
     const matchup = card.getAttribute("data-matchup") || `${away} vs ${home}`;
     const statusKind = card.getAttribute("data-status-kind") || "final";
     unlockAudioPlayback();
+
+    if (gameKey) setActiveGameKey(gameKey);
 
     const preferredTeam = pickPreferredTeamForMatchup(awayCode, homeCode);
     setAmbientTeamTint(
@@ -3821,15 +4318,69 @@ function bindEvents() {
     }
   });
 
-  // Escape key: close modal/drawer or barge-in if speaking
+  // Keyboard shortcuts: Space (toggle voice call / pause playback) & Escape (barge-in / close overlays)
   window.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
-    if (!el.connectModal.classList.contains("hidden")) {
-      closeConnectModal();
-    } else if (el.inspectorDrawer.classList.contains("open")) {
-      closeInspectorDrawer();
-    } else if (state.isAudioPlaying || state.briefingPlaying) {
-      triggerBargeIn({ notifyServer: true, resumeListening: false });
+    const modalOpen = !el.connectModal.classList.contains("hidden");
+    const drawerOpen = el.inspectorDrawer.classList.contains("open");
+
+    if (e.key === "Escape") {
+      if (modalOpen) {
+        closeConnectModal();
+      } else if (drawerOpen) {
+        closeInspectorDrawer();
+      } else if (state.isAudioPlaying || state.briefingPlaying || state.isStreamingTurn) {
+        triggerBargeIn({ notifyServer: true, resumeListening: false });
+      } else if (state.callActive || state.isRecognizing || state.isRecordingAudio) {
+        stopCallMode();
+      }
+      return;
+    }
+
+    if (e.code === "Space" || e.key === " ") {
+      if (modalOpen || drawerOpen || e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target;
+      if (
+        target &&
+        typeof target.closest === "function" &&
+        target.closest("input, textarea, select, [contenteditable='true']")
+      ) {
+        return;
+      }
+
+      e.preventDefault();
+
+      // Toggle pause/resume on active briefing playback
+      if (state.briefingPlaying) {
+        if (state.player.paused) {
+          state.briefingPaused = false;
+          state.player.playbackRate = state.playbackRate;
+          state.player.play().catch(() => {});
+          setOrbState("briefing");
+        } else {
+          state.briefingPaused = true;
+          state.player.pause();
+          setOrbState("idle", t("paused"));
+        }
+        return;
+      }
+
+      // Toggle pause/resume on active agent speech
+      if (state.isAudioPlaying) {
+        if (state.player.paused) {
+          state.speechPaused = false;
+          state.player.playbackRate = state.playbackRate;
+          state.player.play().catch(() => {});
+          setOrbState("speaking");
+        } else {
+          state.speechPaused = true;
+          state.player.pause();
+          setOrbState("idle", t("paused"));
+        }
+        return;
+      }
+
+      // Otherwise toggle voice call / listening
+      handleCallButtonClick();
     }
   });
 }
@@ -3839,9 +4390,12 @@ function bindEvents() {
 // ============================================================================
 
 async function init() {
+  loadSavedPlaybackRate();
   bindEvents();
   syncLanguageUi();
   await Promise.allSettled([loadHealth(), loadProfile(), loadVoices()]);
+  updateActiveModelPill();
+  updateGreeting();
   connectWebSocket();
   await Promise.allSettled([loadSlate(), loadTraces(), loadEvals()]);
 }

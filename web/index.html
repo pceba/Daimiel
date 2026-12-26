@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NBA Morning Voice Agent</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='b' cx='32%25' cy='26%25' r='72%25'%3E%3Cstop offset='0%25' stop-color='%23fb923c'/%3E%3Cstop offset='45%25' stop-color='%23ea580c'/%3E%3Cstop offset='100%25' stop-color='%239a3412'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='29' fill='url(%23b)' stroke='%239a3412' stroke-width='2'/%3E%3Cg fill='none' stroke='%231c1917' stroke-width='2.8' stroke-linecap='round'%3E%3Cpath d='M32 3v58'/%3E%3Cpath d='M3 32c19-2 39 2 58 0'/%3E%3Cpath d='M12 10c13 13 13 31 0 44'/%3E%3Cpath d='M52 10c-13 13-13 31 0 44'/%3E%3C/g%3E%3C/svg%3E"
+  />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -26,8 +31,10 @@
             <span class="live-dot" id="ws-dot"></span>
             <span id="slate-date-text" class="mono">—</span>
           </span>
-          <button type="button" id="model-pill-btn" class="meta-pill meta-pill-interactive mono" title="Cambiar modelo de IA">
+          <button type="button" id="model-pill-btn" class="meta-pill meta-pill-interactive mono" title="Cambiar modelo de IA y voz">
             <span id="active-model-text">cargando…</span>
+            <span class="stack-sep" aria-hidden="true">·</span>
+            <span id="active-voice-text" class="stack-voice">—</span>
           </button>
         </div>
       </div>
@@ -131,6 +138,12 @@
         </div>
 
         <div class="voice-stage-inner">
+          <!-- Airy Contextual Studio Greeting -->
+          <div class="stage-greeting" id="stage-greeting">
+            <h1 class="stage-greeting-title" id="stage-greeting-title">Buenos días</h1>
+            <p class="stage-greeting-sub" id="stage-greeting-sub">Jornada NBA</p>
+          </div>
+
           <div class="stage-status-wrap" aria-live="polite">
             <span class="status-pill" id="voice-status-pill" data-state="idle">
               <span class="status-pill-dot" id="voice-status-dot"></span>
@@ -146,7 +159,7 @@
             </span>
           </div>
 
-          <!-- Iconic Audio-Reactive Basketball Voice Orb -->
+          <!-- Iconic Audio-Reactive Basketball Voice Orb + Ground Shadow + 18-Bar Equalizer -->
           <div class="orb-stage">
             <button
               type="button"
@@ -154,7 +167,7 @@
               id="voice-orb"
               data-state="idle"
               aria-label="Hablar con el agente NBA"
-              title="Pulsa para hablar o interrumpir"
+              title="Pulsa para hablar o interrumpir (Space)"
             >
               <span class="orb-ring orb-ring-3" aria-hidden="true"></span>
               <span class="orb-ring orb-ring-2" aria-hidden="true"></span>
@@ -164,7 +177,7 @@
                 <span class="bball-texture"></span>
                 <svg class="bball-seams" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
                   <!-- Subtle seam highlight grooves -->
-                  <g stroke="rgba(255, 237, 213, 0.2)" stroke-width="4.2" stroke-linecap="round">
+                  <g stroke="rgba(255, 237, 213, 0.22)" stroke-width="4.2" stroke-linecap="round">
                     <path d="M60 2 C60 40 60 80 60 118" />
                     <path d="M2 60 C38 56 82 64 118 60" />
                     <path d="M20 16 C44 40 44 80 20 104" />
@@ -182,6 +195,30 @@
                 <span class="bball-rim-light"></span>
               </span>
             </button>
+
+            <div class="orb-ground-shadow" id="orb-ground-shadow" aria-hidden="true"></div>
+
+            <!-- 18-Bar Minimalist Live Audio-Reactive Equalizer -->
+            <div class="voice-eq-bars" id="voice-eq-bars" data-state="idle" aria-hidden="true">
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+            </div>
           </div>
 
           <!-- Primary Action Buttons -->
@@ -213,10 +250,21 @@
           <div class="morning-program-strip" id="morning-program-strip" aria-label="Programa matutino por capítulos">
             <div class="program-top-row">
               <span class="program-label" id="program-label">Programa matutino</span>
-              <div class="tone-segmented" id="tone-segmented" role="group" aria-label="Tono del resumen">
-                <button type="button" class="tone-pill" data-tone="express">Exprés</button>
-                <button type="button" class="tone-pill active" data-tone="radio">Radio</button>
-                <button type="button" class="tone-pill" data-tone="analytic">Analítico</button>
+              <div class="program-controls-right">
+                <div class="tone-segmented" id="tone-segmented" role="group" aria-label="Tono del resumen">
+                  <button type="button" class="tone-pill" data-tone="express">Exprés</button>
+                  <button type="button" class="tone-pill active" data-tone="radio">Radio</button>
+                  <button type="button" class="tone-pill" data-tone="analytic">Analítico</button>
+                </div>
+                <button
+                  type="button"
+                  class="speed-pill-btn mono"
+                  id="playback-speed-btn"
+                  title="Cambiar velocidad de reproducción (1× / 1.15× / 1.25×)"
+                  aria-label="Velocidad de reproducción"
+                >
+                  <span id="playback-speed-label">1×</span>
+                </button>
               </div>
             </div>
             <div class="chapter-pills" id="chapter-pills" role="group" aria-label="Capítulos del resumen">
@@ -261,17 +309,30 @@
               <span class="briefing-time mono" id="briefing-time">0:00 / 0:00</span>
             </div>
 
-            <!-- Subtle Grounding / Tool Verification Pill -->
+            <!-- Subtle Grounding / Tool Verification Pill + Replay Button -->
             <div class="subtitle-footer hidden" id="subtitle-footer">
               <button type="button" class="verification-pill" id="verification-pill" title="Ver trazas de verificación en Inspector">
                 <span class="verif-dot" id="verif-dot"></span>
                 <span id="verif-text">Box score verificado</span>
+              </button>
+              <button type="button" class="replay-audio-btn hidden" id="replay-audio-btn" title="Repetir el último audio hablado">
+                <svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-hidden="true">
+                  <path d="M13 8a5 5 0 1 1-1.46-3.54M13 2.8v2.8h-2.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span id="replay-audio-label">Repetir</span>
               </button>
             </div>
           </div>
 
           <!-- 4 Subtle Clickable Voice-Topic Pills -->
           <div class="topic-pills" id="topic-pills" aria-label="Temas rápidos por voz"></div>
+
+          <!-- Subtle Keyboard Shortcut Hint -->
+          <div class="stage-shortcuts-hint" id="stage-shortcuts-hint" aria-hidden="true">
+            <span class="shortcut-item"><kbd>Space</kbd> <span id="shortcut-space-label">Hablar</span></span>
+            <span class="shortcut-sep">·</span>
+            <span class="shortcut-item"><kbd>Esc</kbd> <span id="shortcut-esc-label">Interrumpir</span></span>
+          </div>
         </div>
       </section>
 
@@ -302,13 +363,33 @@
             </div>
             <p class="sidebar-hint" id="scoreboard-hint">Pulsa cualquier partido para escucharlo</p>
 
-            <!-- Date Switcher Pills -->
-            <div class="date-pills-bar" id="date-pills-bar" role="tablist" aria-label="Seleccionar fecha de partidos"></div>
+            <!-- Date Switcher Pills + Favorites Micro-Filter -->
+            <div class="games-header-controls">
+              <div class="date-pills-bar" id="date-pills-bar" role="tablist" aria-label="Seleccionar fecha de partidos"></div>
+              <div class="fav-filter-toggle" id="fav-filter-toggle" role="group" aria-label="Filtrar por favoritos">
+                <button type="button" class="fav-filter-btn active" id="filter-all-btn" data-filter="all">Todos</button>
+                <button type="button" class="fav-filter-btn" id="filter-fav-btn" data-filter="favorites">★ Favoritos</button>
+              </div>
+            </div>
           </div>
 
           <div class="sidebar-games-scroll">
             <div class="games-list" id="scoreboard-grid">
-              <div class="scoreboard-empty">Cargando partidos de la jornada…</div>
+              <div class="skeleton-game-card" aria-hidden="true">
+                <div class="skel-row-between"><span class="skel-pill skel-w-44"></span><span class="skel-pill skel-w-36"></span></div>
+                <div class="skel-team-row"><span class="skel-circle"></span><span class="skel-line skel-w-60"></span><span class="skel-score"></span></div>
+                <div class="skel-team-row"><span class="skel-circle"></span><span class="skel-line skel-w-52"></span><span class="skel-score"></span></div>
+              </div>
+              <div class="skeleton-game-card" aria-hidden="true">
+                <div class="skel-row-between"><span class="skel-pill skel-w-44"></span><span class="skel-pill skel-w-36"></span></div>
+                <div class="skel-team-row"><span class="skel-circle"></span><span class="skel-line skel-w-56"></span><span class="skel-score"></span></div>
+                <div class="skel-team-row"><span class="skel-circle"></span><span class="skel-line skel-w-64"></span><span class="skel-score"></span></div>
+              </div>
+              <div class="skeleton-game-card" aria-hidden="true">
+                <div class="skel-row-between"><span class="skel-pill skel-w-44"></span></div>
+                <div class="skel-team-row"><span class="skel-circle"></span><span class="skel-line skel-w-52"></span><span class="skel-score"></span></div>
+                <div class="skel-team-row"><span class="skel-circle"></span><span class="skel-line skel-w-58"></span><span class="skel-score"></span></div>
+              </div>
             </div>
 
             <!-- Compact Upcoming Games Subsection -->
@@ -337,7 +418,11 @@
 
           <div class="sidebar-games-scroll">
             <div class="standings-list" id="standings-list">
-              <div class="scoreboard-empty">Cargando clasificación NBA…</div>
+              <div class="skeleton-standing-row" aria-hidden="true"><span class="skel-line skel-w-16"></span><span class="skel-team-mini"><span class="skel-circle-sm"></span><span class="skel-line skel-w-64"></span></span><span class="skel-line skel-w-32"></span><span class="skel-line skel-w-24"></span></div>
+              <div class="skeleton-standing-row" aria-hidden="true"><span class="skel-line skel-w-16"></span><span class="skel-team-mini"><span class="skel-circle-sm"></span><span class="skel-line skel-w-56"></span></span><span class="skel-line skel-w-32"></span><span class="skel-line skel-w-24"></span></div>
+              <div class="skeleton-standing-row" aria-hidden="true"><span class="skel-line skel-w-16"></span><span class="skel-team-mini"><span class="skel-circle-sm"></span><span class="skel-line skel-w-60"></span></span><span class="skel-line skel-w-32"></span><span class="skel-line skel-w-24"></span></div>
+              <div class="skeleton-standing-row" aria-hidden="true"><span class="skel-line skel-w-16"></span><span class="skel-team-mini"><span class="skel-circle-sm"></span><span class="skel-line skel-w-52"></span></span><span class="skel-line skel-w-32"></span><span class="skel-line skel-w-24"></span></div>
+              <div class="skeleton-standing-row" aria-hidden="true"><span class="skel-line skel-w-16"></span><span class="skel-team-mini"><span class="skel-circle-sm"></span><span class="skel-line skel-w-58"></span></span><span class="skel-line skel-w-32"></span><span class="skel-line skel-w-24"></span></div>
             </div>
           </div>
         </div>
@@ -357,7 +442,11 @@
 
           <div class="sidebar-games-scroll">
             <div class="leaders-list" id="leaders-list">
-              <div class="scoreboard-empty">Cargando líderes NBA…</div>
+              <div class="skeleton-leader-row" aria-hidden="true"><span class="skel-line skel-w-16"></span><span class="skel-circle-lg"></span><span class="skel-stack"><span class="skel-line skel-w-64"></span><span class="skel-line skel-w-32"></span></span><span class="skel-score"></span></div>
+              <div class="skeleton-leader-row" aria-hidden="true"><span class="skel-line skel-w-16"></span><span class="skel-circle-lg"></span><span class="skel-stack"><span class="skel-line skel-w-56"></span><span class="skel-line skel-w-32"></span></span><span class="skel-score"></span></div>
+              <div class="skeleton-leader-row" aria-hidden="true"><span class="skel-line skel-w-16"></span><span class="skel-circle-lg"></span><span class="skel-stack"><span class="skel-line skel-w-60"></span><span class="skel-line skel-w-32"></span></span><span class="skel-score"></span></div>
+              <div class="skeleton-leader-row" aria-hidden="true"><span class="skel-line skel-w-16"></span><span class="skel-circle-lg"></span><span class="skel-stack"><span class="skel-line skel-w-52"></span><span class="skel-line skel-w-32"></span></span><span class="skel-score"></span></div>
+              <div class="skeleton-leader-row" aria-hidden="true"><span class="skel-line skel-w-16"></span><span class="skel-circle-lg"></span><span class="skel-stack"><span class="skel-line skel-w-58"></span><span class="skel-line skel-w-32"></span></span><span class="skel-score"></span></div>
             </div>
           </div>
         </div>
