@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: daimiel-nba-agent
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: NBA_AGENT_LLM_PROVIDER
+        value: gemini
+      - key: NBA_AGENT_GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: NBA_AGENT_TTS_PROVIDER
+        value: gemini
+      - key: NBA_AGENT_GEMINI_TTS_VOICE
+        value: Charon
+      - key: NBA_AGENT_LANGUAGE
+        value: es
+      - key: NBA_AGENT_SKIP_LIVE_BOOTSTRAP
+        value: "true"
