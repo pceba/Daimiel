@@ -7,6 +7,7 @@ import base64
 import json
 import logging
 import mimetypes
+import os
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
@@ -21,6 +22,7 @@ from fastapi import (
     Form,
     HTTPException,
     Query,
+    Request,
     UploadFile,
     WebSocket,
     WebSocketDisconnect,
@@ -239,7 +241,14 @@ def _persist_env_updates(updates: dict[str, str]) -> None:
 def _bootstrap_if_missing(settings: Settings) -> None:
     """Sync live ESPN NBA data for nba_live.duckdb, or build deterministic eval snapshot."""
     if not settings.db_path.exists():
-        if settings.db_path.name == "nba_live.duckdb":
+        # Never block container startup on external ESPN network calls in Cloud Run
+        # or when NBA_AGENT_SKIP_LIVE_BOOTSTRAP=true; start immediately with snapshot.
+        on_cloud_run = bool(os.environ.get("K_SERVICE"))
+        if (
+            settings.db_path.name == "nba_live.duckdb"
+            and not settings.skip_live_bootstrap
+            and not on_cloud_run
+        ):
             try:
                 logger.info("Bootstrapping live ESPN NBA data at %s", settings.db_path)
                 sync_nba_data(
@@ -344,6 +353,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @fastapi_app.middleware("http")
+    async def pwa_headers_middleware(request: Request, call_next: Any) -> Any:
+        response = await call_next(request)
+        if request.url.path == "/sw.js":
+            response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+            response.headers["Service-Worker-Allowed"] = "/"
+        return response
 
     fastapi_app.state.settings = active_settings
     fastapi_app.state.profile_store = profile_store

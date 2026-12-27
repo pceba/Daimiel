@@ -2,13 +2,28 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+def _resolve_project_root() -> Path:
+    env_root = os.environ.get("NBA_AGENT_ROOT", "").strip()
+    if env_root:
+        return Path(env_root).resolve()
+    package_parent = Path(__file__).resolve().parents[2]
+    if (package_parent / "web").is_dir():
+        return package_parent
+    cwd = Path.cwd()
+    if (cwd / "web").is_dir():
+        return cwd
+    return package_parent
+
+
+PROJECT_ROOT = _resolve_project_root()
 
 
 class Settings(BaseSettings):
@@ -88,6 +103,9 @@ class Settings(BaseSettings):
     )
     max_tool_steps: int = Field(default=4, alias="NBA_AGENT_MAX_TOOL_STEPS")
     grounding_strict: bool = Field(default=True, alias="NBA_AGENT_GROUNDING_STRICT")
+    skip_live_bootstrap: bool = Field(
+        default=False, alias="NBA_AGENT_SKIP_LIVE_BOOTSTRAP"
+    )
 
     # Storage paths (relative to project root unless absolute)
     db_path: Path = Field(
