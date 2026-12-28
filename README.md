@@ -24,7 +24,7 @@ No opaque agent frameworks (pure Python + Pydantic + FastAPI + DuckDB + vanilla 
 
 ## Highlights
 
-- **HappyRobot-Inspired Light Voice Studio**: Clean light-mode voice interface with an **audio-reactive 3D Basketball Orb** (`Web Audio API AnalyserNode`), dynamic **Ambient Team Tint** per NBA franchise, subtle architectural **NBA half-court blueprint background**, hands-free voice call loop with instant **barge-in**, an interactive **4-chapter Morning Program** with Watchlist & tone presets, and a **3-tab right sidebar (`Partidos | Clasificación | Líderes`)** with official logos, Playoff/Play-In dividers, and ESPN player headshots.
+- **HappyRobot-Inspired Light Voice Studio (Desktop + Installable PWA)**: Clean light-mode voice interface with an **audio-reactive 3D Basketball Orb** + **18-bar live audio equalizer** (`Web Audio API AnalyserNode`), dynamic **Ambient Team Tint** per NBA franchise, subtle architectural **NBA half-court blueprint background**, **Focus Mode (`F`)**, Apple Music-style **Lyrics subtitles + clickable follow-up chips**, playback speed (`1× / 1.15× / 1.25×`) & replay controls, interactive **4-chapter Morning Program** with Watchlist & tone presets, **3-tab right sidebar (`Partidos | Clasificación | Líderes`)** with official logos, 5-game W/L form dots, `Auto · 60s` live refresh with score flash, and mobile **installable PWA** (`manifest.webmanifest`, `sw.js`, `safe-area` layout).
 - **Bilingual Broadcast Voice & Pronunciation Normalizer**: Native **Gemini TTS** (`gemini-2.5-flash-preview-tts`, voices like `Charon`, `Fenrir`, `Puck`, `Kore`, `Aoede`) + `$0` **Microsoft Multilingual Neural** (`en-US-AndrewMultilingualNeural`, `Brian`, `Ava`) + deterministic NBA speech normalizer (`BOS → Boston`, `TS% → porcentaje de tiro real`, `OT → prórroga`) so NBA player & team names sound crisp in Spanish and English.
 - **Full-Season NBA Knowledge ($0, No API Key)**: Live ESPN ETL (`sync_nba.py`) syncing same-day live/final/scheduled games, 5-day box scores, **90 full-season leaders across 9 categories**, **upcoming 3-day schedule**, **Playoff/Play-In standings** (`GB`, home/away splits), clutch play-by-play, injuries, and **ESPN + CBS NBA RSS feeds** into DuckDB + Hybrid RAG.
 - **Real Analytical Depth (Not a Chatbot Wrapper)**:
@@ -60,12 +60,12 @@ flowchart TD
         VAD --> STT["STTProvider\n(Browser Speech / Groq Whisper\n+ Dynamic Roster Biasing)"]
         STT --> ER["NBAEntityResolver\n(30 teams, nicknames, STT fuzzy,\nES/EN multi-turn coreference)"]
         ER --> Agent["NBAVoiceAgent (streaming)\nOpenAI-compat: Gemini | Groq | OpenAI | Ollama | Mock"]
-        Agent <--> Tools["NBAToolbox (9 deterministic tools)\nDuckDB SQL + Clutch PBP + Hybrid RAG"]
+        Agent <--> Tools["NBAToolbox (11 deterministic tools)\nDuckDB SQL + Leaders + Schedule + Clutch PBP + Hybrid RAG"]
         Tools <--> DDB
         Tools <--> RAG
         Agent --> Chunker["Sentence Boundary Chunker\n+ Voice Style Sanitizer"]
         Chunker --> Verifier["Numeric Grounding Verifier"]
-        Verifier --> TTS["TTSProvider (streaming)\nedge-tts neural | local | mock"]
+        Verifier --> TTS["TTSProvider (streaming)\nGemini TTS | edge-tts Multilingual | local | mock"]
         TTS -->|sentence audio chunks| UI
         Agent -.-> Telemetry[("TelemetryStore (JSONL)\nTTFA Waterfall + Unit Economics")]
     end
@@ -86,7 +86,7 @@ Configure via the **`Conectar IA`** button in the UI or in `.env` (see [.env.exa
 | **RAG** | BM25 + local dense / `fastembed` | Same (CPU ONNX) | Deterministic BM25 + Hash Dense |
 | **STT** | Browser `SpeechRecognition` or **Groq** `whisper-large-v3-turbo` | `faster-whisper` (CPU int8) | `MockSTTProvider` |
 | **LLM** | **Google Gemini** (`gemini-3-flash-preview` / `gemini-helium` / `2.5`) or **Groq** (`llama-3.3-70b-versatile`) | **Ollama** (`qwen3.5:4b`, `gemma4`) | Data-driven `MockLLMProvider` |
-| **TTS** | **`edge-tts`** (`es-ES-AlvaroNeural` / `en-US-AndrewNeural`) | `kokoro-onnx` / `piper` hook | `MockTTSProvider` |
+| **TTS** | **Gemini TTS** (`Charon`, `Fenrir`, `Puck`, `Kore`, `Aoede`) or **`edge-tts`** (`en-US-AndrewMultilingualNeural`) | `kokoro-onnx` / `piper` hook | `MockTTSProvider` |
 
 ---
 
@@ -162,6 +162,20 @@ ruff check src evals tests
 python -m evals.run_eval
 ```
 
+### 4. Deploy to Cloud (Mobile PWA over HTTPS)
+
+Daimiel includes production deployment configs for **Google Cloud Run** ([Dockerfile](Dockerfile), [deploy/cloudrun.md](deploy/cloudrun.md)) and **Render.com** ([render.yaml](render.yaml)) so you can open it from Chrome/Safari on mobile and tap **Install app** / **Add to Home Screen**:
+
+```bash
+# Google Cloud Run (europe-west1, WebSocket session affinity, scale-to-zero)
+gcloud run deploy daimiel \
+  --source . \
+  --region europe-west1 \
+  --allow-unauthenticated \
+  --session-affinity \
+  --min-instances 0 --max-instances 2
+```
+
 ---
 
 ## Key Engineering Decisions
@@ -184,8 +198,12 @@ Daimiel/
 ├── LICENSE                         # MIT License
 ├── .env.example                    # $0 provider presets (Gemini, Groq, Ollama, OpenAI, Mock)
 ├── .github/workflows/ci.yml        # Automated ruff + 104 pytest + 4-variant evals CI
+├── Dockerfile                      # Production container for Google Cloud Run / Docker
+├── render.yaml                     # Render.com free-tier Blueprint
+├── deploy/
+│   └── cloudrun.md                 # Cloud Run HTTPS + WebSocket deployment guide
 ├── docs/
-│   ├── brand/                      # Daimiel brand mark
+│   ├── brand/                      # Daimiel brand mark (synced with web/icon-512.png)
 │   └── screenshots/                # Light Voice Studio & Engineering Inspector captures
 ├── data/
 │   ├── eval_snapshot.duckdb        # Pinned 28-game snapshot for deterministic CI & evals
@@ -200,19 +218,20 @@ Daimiel/
 │   │   └── snapshot_builder.py     # Deterministic eval snapshot builder
 │   ├── retrieval.py                # Hybrid RAG: BM25 + Dense/FastEmbed + RRF
 │   ├── entities.py                 # Deterministic NBA Entity Resolver & coreference
-│   ├── tools.py                    # 9 OpenAI-schema deterministic NBA analytics/RAG tools
+│   ├── profile_store.py            # Persistent UserProfile JSON store (favorites, watchlist, tone)
+│   ├── tools.py                    # 11 OpenAI-schema deterministic NBA analytics/RAG tools
 │   ├── verifier.py                 # Numeric Grounding Verifier + Voice Style Sanitizer
 │   ├── telemetry.py                # JSONL trace store, P50/P95 waterfall & unit economics
 │   ├── providers/
 │   │   ├── vad.py                  # RMS / Silero ONNX endpointing VAD
 │   │   ├── stt.py                  # Groq Whisper / faster-whisper + Roster Biasing
-│   │   ├── tts.py                  # edge-tts neural streaming / local / mock
+│   │   ├── tts.py                  # Gemini TTS + edge-tts Multilingual + NBA speech normalizer + Mock
 │   │   └── llm.py                  # OpenAI-compat streaming (Gemini/Groq/OpenAI/Ollama) + Mock
 │   ├── agent.py                    # Streaming voice orchestrator, chunker & barge-in state
 │   ├── briefing.py                 # Grounded 90s morning briefing generator + disk cache
 │   ├── server.py                   # FastAPI REST + WebSocket streaming voice server
 │   └── cli.py                      # `nba-agent` CLI
-├── web/                            # Zero-build Light HappyRobot-inspired Voice Studio UI
+├── web/                            # Zero-build Light Voice Studio UI + installable PWA (manifest, sw.js, icons)
 ├── evals/                          # Deterministic metrics & 4-variant ablation runner
 ├── reports/                        # Generated eval_summary.json & eval_report.md
 └── tests/                          # 104 unit, WebSocket, server & eval tests

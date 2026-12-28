@@ -1,7 +1,7 @@
 {
-  "name": "Daimiel — NBA Morning Voice Agent",
+  "name": "NBA Morning Voice Agent",
   "short_name": "Daimiel",
-  "description": "Daimiel: asistente de voz matutino NBA en tiempo real con analítica DuckDB y voz bilingüe.",
+  "description": "Asistente de voz matutino NBA en tiempo real con analítica DuckDB y voz bilingüe.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

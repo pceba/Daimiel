@@ -154,6 +154,7 @@ const I18N = {
     tabGames: "Partidos",
     tabStandings: "Clasificación",
     tabLeaders: "Líderes",
+    mobileNavVoice: "Voz",
     scoreboardHeading: "Partidos",
     scoreboardHint: "Pulsa cualquier partido para escucharlo",
     filterAll: "Todos",
@@ -238,6 +239,7 @@ const I18N = {
     tabGames: "Games",
     tabStandings: "Standings",
     tabLeaders: "Leaders",
+    mobileNavVoice: "Voice",
     scoreboardHeading: "Games",
     scoreboardHint: "Click any game to hear a spoken breakdown",
     filterAll: "All",
@@ -399,6 +401,7 @@ const state = {
   isRecordingAudio: false,
 
   // Right Sidebar Multi-Tab Hub (games | standings | leaders)
+  mobileView: "voice",
   activeSidebarTab: "games",
   gamesFilter: "all",
   activeGameKey: null,
@@ -506,6 +509,13 @@ const el = {
   shortcutEscLabel: document.getElementById("shortcut-esc-label"),
 
   // Right Sidebar Multi-Tab Hub
+  studioMain: document.getElementById("studio-main"),
+  mobileBottomNav: document.getElementById("mobile-bottom-nav"),
+  mobileNavButtons: Array.from(document.querySelectorAll(".mobile-nav-btn")),
+  mobileNavVoiceLabel: document.getElementById("mobile-nav-voice-label"),
+  mobileNavGamesLabel: document.getElementById("mobile-nav-games-label"),
+  mobileNavStandingsLabel: document.getElementById("mobile-nav-standings-label"),
+  mobileNavLeadersLabel: document.getElementById("mobile-nav-leaders-label"),
   sidebarTabs: Array.from(document.querySelectorAll(".sidebar-tab")),
   sidebarPanels: {
     games: document.getElementById("sidebar-panel-games"),
@@ -2740,6 +2750,35 @@ function syncActiveGameHighlight() {
 // Right Sidebar Multi-Tab Hub: Partidos | Clasificación | Líderes
 // ============================================================================
 
+function syncMobileNavUi() {
+  if (el.studioMain) {
+    el.studioMain.dataset.mobileView = state.mobileView;
+  }
+  el.mobileNavButtons.forEach((btn) => {
+    const active = btn.dataset.mobileView === state.mobileView;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+}
+
+function setMobileView(viewName) {
+  if (!["voice", "games", "standings", "leaders"].includes(viewName)) return;
+  state.mobileView = viewName;
+  if (viewName !== "voice") {
+    switchSidebarTab(viewName);
+  }
+  syncMobileNavUi();
+  if (window.innerWidth <= 860) {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+}
+
+function returnToVoiceOnMobile() {
+  if (window.innerWidth <= 860 && state.mobileView !== "voice") {
+    setMobileView("voice");
+  }
+}
+
 function switchSidebarTab(tabName) {
   if (!["games", "standings", "leaders"].includes(tabName)) return;
   state.activeSidebarTab = tabName;
@@ -2753,6 +2792,11 @@ function switchSidebarTab(tabName) {
   Object.entries(el.sidebarPanels).forEach(([key, panel]) => {
     if (panel) panel.classList.toggle("active", key === tabName);
   });
+
+  if (state.mobileView !== "voice" && state.mobileView !== tabName) {
+    state.mobileView = tabName;
+    syncMobileNavUi();
+  }
 
   if (tabName === "standings" && !state.standingsData && !state.standingsLoading) {
     loadStandings();
@@ -3694,6 +3738,10 @@ function syncLanguageUi() {
   if (el.tabBtnGames) el.tabBtnGames.textContent = t("tabGames");
   if (el.tabBtnStandings) el.tabBtnStandings.textContent = t("tabStandings");
   if (el.tabBtnLeaders) el.tabBtnLeaders.textContent = t("tabLeaders");
+  if (el.mobileNavVoiceLabel) el.mobileNavVoiceLabel.textContent = t("mobileNavVoice");
+  if (el.mobileNavGamesLabel) el.mobileNavGamesLabel.textContent = t("tabGames");
+  if (el.mobileNavStandingsLabel) el.mobileNavStandingsLabel.textContent = t("tabStandings");
+  if (el.mobileNavLeadersLabel) el.mobileNavLeadersLabel.textContent = t("tabLeaders");
   el.scoreboardHeading.textContent = t("scoreboardHeading");
   el.scoreboardHint.textContent = t("scoreboardHint");
   if (el.filterAllBtn) el.filterAllBtn.textContent = t("filterAll");
@@ -4648,6 +4696,7 @@ function bindEvents() {
           : `Tell me about the ${matchup} game between ${away} and ${home}, and who stood out.`;
     }
     sendSpokenTextTurn(q);
+    returnToVoiceOnMobile();
   });
 
   // Upcoming Games Subsection -> set Ambient Team Tint & ask for matchup preview
@@ -4677,6 +4726,7 @@ function bindEvents() {
           ? `Hazme una previa rápida del próximo partido ${matchup} entre ${away} y ${home}.`
           : `Give me a quick matchup preview for the upcoming ${matchup} game between ${away} and ${home}.`;
       sendSpokenTextTurn(q);
+      returnToVoiceOnMobile();
     });
   }
 
@@ -4723,6 +4773,7 @@ function bindEvents() {
           ? `Dame un análisis rápido de la temporada de ${name} (${code}): balance, Net Rating, racha y perfil ofensivo y defensivo.`
           : `Give me a quick season analytics breakdown for ${name} (${code}): record, Net Rating, streak, and offensive/defensive profile.`;
       sendSpokenTextTurn(q);
+      returnToVoiceOnMobile();
     });
   }
 
@@ -4779,6 +4830,17 @@ function bindEvents() {
           ? `¿Cómo está jugando ${playerName} esta temporada y cuál ha sido su estado de forma reciente, especialmente en ${catLabel}?`
           : `How is ${playerName} playing this season and what is their recent form, especially in ${catLabel}?`;
       sendSpokenTextTurn(q);
+      returnToVoiceOnMobile();
+    });
+  }
+
+  // Mobile PWA Bottom Dock (<= 860px)
+  if (el.mobileBottomNav) {
+    el.mobileBottomNav.addEventListener("click", (e) => {
+      const btn = e.target.closest(".mobile-nav-btn");
+      if (!btn) return;
+      const view = btn.dataset.mobileView;
+      if (view) setMobileView(view);
     });
   }
 

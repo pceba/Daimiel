@@ -1,35 +1,80 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Daimiel — NBA Morning Voice Agent">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="NBA Morning Voice Agent">
   <defs>
-    <clipPath id="capsuleClip">
-      <rect x="176" y="76" width="160" height="266" rx="80" ry="80" />
+    <!-- Deep obsidian studio backdrop with subtle top sheen -->
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#172033" />
+      <stop offset="55%" stop-color="#0F172A" />
+      <stop offset="100%" stop-color="#090E1A" />
+    </linearGradient>
+
+    <!-- Subtle warm ambient glow behind the basketball -->
+    <radialGradient id="ambientGlow" cx="50%" cy="48%" r="42%">
+      <stop offset="0%" stop-color="#EA580C" stop-opacity="0.28" />
+      <stop offset="65%" stop-color="#C2410C" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Refined terracotta-orange basketball gradient (#EA580C -> #C2410C) -->
+    <radialGradient id="ballGrad" cx="36%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#FB923C" />
+      <stop offset="32%" stop-color="#EA580C" />
+      <stop offset="78%" stop-color="#C2410C" />
+      <stop offset="100%" stop-color="#9A3412" />
+    </radialGradient>
+
+    <!-- Crisp luminous voice wave gradient -->
+    <linearGradient id="waveGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#FFEDD5" />
+    </linearGradient>
+
+    <!-- Outer acoustic arcs gradient -->
+    <linearGradient id="arcGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FDBA74" />
+      <stop offset="50%" stop-color="#EA580C" />
+      <stop offset="100%" stop-color="#C2410C" />
+    </linearGradient>
+
+    <clipPath id="ballClip">
+      <circle cx="256" cy="256" r="126" />
     </clipPath>
   </defs>
 
-  <!-- Midnight obsidian squircle -->
-  <rect x="0" y="0" width="512" height="512" rx="116" ry="116" fill="#0F172A" />
+  <!-- Rounded obsidian squircle -->
+  <rect x="0" y="0" width="512" height="512" rx="116" ry="116" fill="url(#bgGrad)" />
+  <rect x="6" y="6" width="500" height="500" rx="110" ry="110" fill="none" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="2" />
 
-  <!-- Basketball studio microphone capsule -->
-  <rect x="176" y="76" width="160" height="266" rx="80" ry="80" fill="#EA580C" />
+  <!-- Subtle radial warmth -->
+  <circle cx="256" cy="256" r="210" fill="url(#ambientGlow)" />
 
-  <!-- Basketball seams clipped to mic capsule -->
-  <g clip-path="url(#capsuleClip)" fill="none" stroke="#0F172A" stroke-width="13" stroke-linecap="round">
-    <line x1="256" y1="70" x2="256" y2="348" />
-    <line x1="170" y1="209" x2="342" y2="209" />
-    <path d="M180 112 C230 158 230 260 180 306" />
-    <path d="M332 112 C282 158 282 260 332 306" />
+  <!-- Outer voice-wave acoustic arcs (within 80% maskable safe zone: r <= 194) -->
+  <g fill="none" stroke="url(#arcGrad)" stroke-linecap="round">
+    <path d="M106 196 A164 164 0 0 0 106 316" stroke-width="15" stroke-opacity="0.92" />
+    <path d="M406 196 A164 164 0 0 1 406 316" stroke-width="15" stroke-opacity="0.92" />
+    <path d="M76 220 A194 194 0 0 0 76 292" stroke-width="13" stroke-opacity="0.48" />
+    <path d="M436 220 A194 194 0 0 1 436 292" stroke-width="13" stroke-opacity="0.48" />
   </g>
 
-  <!-- Warm cream broadcast U-mount yoke & stand -->
-  <path
-    d="M148 202 V254 C148 315 196 362 256 362 C316 362 364 315 364 254 V202"
-    fill="none"
-    stroke="#FEF3C7"
-    stroke-width="24"
-    stroke-linecap="round"
-  />
-  <rect x="242" y="360" width="28" height="46" fill="#FEF3C7" />
-  <path
-    d="M196 436 H316 C316 416 300 404 282 404 H230 C212 404 196 416 196 436 Z"
-    fill="#FEF3C7"
-  />
+  <!-- Precision Basketball Core -->
+  <circle cx="256" cy="256" r="126" fill="url(#ballGrad)" />
+
+  <!-- Minimalist Basketball Seams clipped to sphere -->
+  <g clip-path="url(#ballClip)" fill="none" stroke="#0F172A" stroke-linecap="round">
+    <!-- Subtle equator seam (broken cleanly around center waveform) -->
+    <line x1="124" y1="256" x2="172" y2="256" stroke-width="13" />
+    <line x1="340" y1="256" x2="388" y2="256" stroke-width="13" />
+    <!-- Iconic left & right curved basketball seams -->
+    <path d="M162 138 C202 198 202 314 162 374" stroke-width="13.5" />
+    <path d="M350 138 C310 198 310 314 350 374" stroke-width="13.5" />
+  </g>
+
+  <!-- Subtle specular rim on sphere -->
+  <circle cx="256" cy="256" r="124.5" fill="none" stroke="#FFEDD5" stroke-opacity="0.22" stroke-width="3" />
+
+  <!-- High-Contrast Central 3-Bar Voice Waveform -->
+  <g fill="url(#waveGrad)">
+    <rect x="206" y="218" width="24" height="76" rx="12" />
+    <rect x="244" y="186" width="24" height="140" rx="12" />
+    <rect x="282" y="218" width="24" height="76" rx="12" />
+  </g>
 </svg>
