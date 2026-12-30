@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Daimiel">
+  <rect width="512" height="512" rx="112" fill="#0F172A"/>
+  <!-- Still version of the Daimiel D, simplified for browser tabs -->
+  <g transform="translate(256 256) scale(1.18) translate(-260 -256)">
+    <path fill="#FFF1DC" d="M208 104v304h-58a22 22 0 0 1-22-22V126a22 22 0 0 1 22-22Z"/>
+    <path fill="#EA580C" d="M226 104h14a152 152 0 0 1 0 304h-14Z"/>
+    <path fill="none" stroke="#0F172A" stroke-width="18" d="M216 256h184M352 128a150 150 0 0 0 0 256"/>
+  </g>
+</svg>

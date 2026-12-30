@@ -203,7 +203,7 @@ Daimiel/
 ├── deploy/
 │   └── cloudrun.md                 # Cloud Run HTTPS + WebSocket deployment guide
 ├── docs/
-│   ├── brand/                      # Daimiel brand mark (synced with web/icon-512.png)
+│   ├── brand/                      # Daimiel brand mark (rounded web/icon.svg)
 │   └── screenshots/                # Light Voice Studio & Engineering Inspector captures
 ├── data/
 │   ├── eval_snapshot.duckdb        # Pinned 28-game snapshot for deterministic CI & evals

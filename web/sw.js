@@ -1,4 +1,4 @@
-const CACHE_NAME = "nba-voice-shell-v1";
+const CACHE_NAME = "nba-voice-shell-v2";
 
 const STATIC_SHELL = [
   "/",
@@ -7,6 +7,7 @@ const STATIC_SHELL = [
   "/app.js",
   "/manifest.webmanifest",
   "/icon.svg",
+  "/favicon.svg",
   "/icon-192.png",
 ];
 

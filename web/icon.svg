@@ -1,80 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="NBA Morning Voice Agent">
-  <defs>
-    <!-- Deep obsidian studio backdrop with subtle top sheen -->
-    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#172033" />
-      <stop offset="55%" stop-color="#0F172A" />
-      <stop offset="100%" stop-color="#090E1A" />
-    </linearGradient>
-
-    <!-- Subtle warm ambient glow behind the basketball -->
-    <radialGradient id="ambientGlow" cx="50%" cy="48%" r="42%">
-      <stop offset="0%" stop-color="#EA580C" stop-opacity="0.28" />
-      <stop offset="65%" stop-color="#C2410C" stop-opacity="0.08" />
-      <stop offset="100%" stop-color="#0F172A" stop-opacity="0" />
-    </radialGradient>
-
-    <!-- Refined terracotta-orange basketball gradient (#EA580C -> #C2410C) -->
-    <radialGradient id="ballGrad" cx="36%" cy="28%" r="72%">
-      <stop offset="0%" stop-color="#FB923C" />
-      <stop offset="32%" stop-color="#EA580C" />
-      <stop offset="78%" stop-color="#C2410C" />
-      <stop offset="100%" stop-color="#9A3412" />
-    </radialGradient>
-
-    <!-- Crisp luminous voice wave gradient -->
-    <linearGradient id="waveGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FFFFFF" />
-      <stop offset="100%" stop-color="#FFEDD5" />
-    </linearGradient>
-
-    <!-- Outer acoustic arcs gradient -->
-    <linearGradient id="arcGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FDBA74" />
-      <stop offset="50%" stop-color="#EA580C" />
-      <stop offset="100%" stop-color="#C2410C" />
-    </linearGradient>
-
-    <clipPath id="ballClip">
-      <circle cx="256" cy="256" r="126" />
-    </clipPath>
-  </defs>
-
-  <!-- Rounded obsidian squircle -->
-  <rect x="0" y="0" width="512" height="512" rx="116" ry="116" fill="url(#bgGrad)" />
-  <rect x="6" y="6" width="500" height="500" rx="110" ry="110" fill="none" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="2" />
-
-  <!-- Subtle radial warmth -->
-  <circle cx="256" cy="256" r="210" fill="url(#ambientGlow)" />
-
-  <!-- Outer voice-wave acoustic arcs (within 80% maskable safe zone: r <= 194) -->
-  <g fill="none" stroke="url(#arcGrad)" stroke-linecap="round">
-    <path d="M106 196 A164 164 0 0 0 106 316" stroke-width="15" stroke-opacity="0.92" />
-    <path d="M406 196 A164 164 0 0 1 406 316" stroke-width="15" stroke-opacity="0.92" />
-    <path d="M76 220 A194 194 0 0 0 76 292" stroke-width="13" stroke-opacity="0.48" />
-    <path d="M436 220 A194 194 0 0 1 436 292" stroke-width="13" stroke-opacity="0.48" />
-  </g>
-
-  <!-- Precision Basketball Core -->
-  <circle cx="256" cy="256" r="126" fill="url(#ballGrad)" />
-
-  <!-- Minimalist Basketball Seams clipped to sphere -->
-  <g clip-path="url(#ballClip)" fill="none" stroke="#0F172A" stroke-linecap="round">
-    <!-- Subtle equator seam (broken cleanly around center waveform) -->
-    <line x1="124" y1="256" x2="172" y2="256" stroke-width="13" />
-    <line x1="340" y1="256" x2="388" y2="256" stroke-width="13" />
-    <!-- Iconic left & right curved basketball seams -->
-    <path d="M162 138 C202 198 202 314 162 374" stroke-width="13.5" />
-    <path d="M350 138 C310 198 310 314 350 374" stroke-width="13.5" />
-  </g>
-
-  <!-- Subtle specular rim on sphere -->
-  <circle cx="256" cy="256" r="124.5" fill="none" stroke="#FFEDD5" stroke-opacity="0.22" stroke-width="3" />
-
-  <!-- High-Contrast Central 3-Bar Voice Waveform -->
-  <g fill="url(#waveGrad)">
-    <rect x="206" y="218" width="24" height="76" rx="12" />
-    <rect x="244" y="186" width="24" height="140" rx="12" />
-    <rect x="282" y="218" width="24" height="76" rx="12" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Daimiel">
+  <rect width="512" height="512" fill="#0F172A"/>
+  <!-- Letter D: the stem is speed lines / voice bars, the bowl is half a basketball -->
+  <g transform="translate(288 256) skewX(-10) scale(.94) translate(-256 -256)">
+    <g fill="#FFF1DC">
+      <path d="M208 104v48h-72a24 24 0 0 1 0-48Z"/>
+      <path d="M208 168v48h-126a24 24 0 0 1 0-48Z"/>
+      <path d="M208 232v48h-88a24 24 0 0 1 0-48Z"/>
+      <path d="M208 296v48h-140a24 24 0 0 1 0-48Z"/>
+      <path d="M208 360v48h-60a24 24 0 0 1 0-48Z"/>
+    </g>
+    <path fill="#EA580C" d="M226 104h14a152 152 0 0 1 0 304h-14Z"/>
+    <path fill="none" stroke="#0F172A" stroke-width="18" d="M216 276Q310 226 402 240M330 112Q262 250 366 392"/>
   </g>
 </svg>
